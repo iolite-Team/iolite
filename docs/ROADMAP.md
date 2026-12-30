@@ -4,7 +4,8 @@
 
 - [x] Name chosen: **Iolite**, after the dichroic mineral
 - [x] Draft spec with principles and open questions (`docs/SPEC.md`)
-- [ ] GitHub organisation `iolite` created, repository moved under it
+- [x] GitHub organisation `iolite-Team` created, repository moved under it
+      (`iolite/iolite` — the plain `iolite` org name was already taken)
 - [ ] Grammar sketch frozen enough to implement against
 
 ## Phase 1 — Front end

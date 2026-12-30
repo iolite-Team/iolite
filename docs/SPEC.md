@@ -107,4 +107,5 @@ not a claim.
   three outputs.
 - Source extension: `.iol`
 - Planned CLI: `iolite build|fmt|check` (does not exist yet)
-- Organisation: `iolite` on GitHub — `github.com/iolite/iolite`
+- Organisation: `iolite-Team` on GitHub — `github.com/iolite-Team/iolite`
+  (the plain `iolite` org name was already taken)
