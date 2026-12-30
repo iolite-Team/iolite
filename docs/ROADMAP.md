@@ -9,8 +9,9 @@
 - [x] Default branch renamed `main` → `development`; org members get
       `write` by default; `development` blocks force-push and deletion
       (admins bypass), with no PR or status-check gate — agents push freely
-- [ ] Org Actions policy: allow read/write workflow permissions
-      (needs `admin:org` scope, or org Settings → Actions → General)
+- [x] Org + repo Actions workflow permissions set to `write`, with PR
+      approval allowed (added `admin:org` scope to the same
+      `Respectable-Octopus` login — no account switch)
 - [ ] Grammar sketch frozen enough to implement against
 
 ## Phase 1 — Front end
