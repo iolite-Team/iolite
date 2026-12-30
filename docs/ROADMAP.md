@@ -6,6 +6,11 @@
 - [x] Draft spec with principles and open questions (`docs/SPEC.md`)
 - [x] GitHub organisation `iolite-Team` created, repository moved under it
       (`iolite/iolite` — the plain `iolite` org name was already taken)
+- [x] Default branch renamed `main` → `development`; org members get
+      `write` by default; `development` blocks force-push and deletion
+      (admins bypass), with no PR or status-check gate — agents push freely
+- [ ] Org Actions policy: allow read/write workflow permissions
+      (needs `admin:org` scope, or org Settings → Actions → General)
 - [ ] Grammar sketch frozen enough to implement against
 
 ## Phase 1 — Front end

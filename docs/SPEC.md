@@ -109,3 +109,4 @@ not a claim.
 - Planned CLI: `iolite build|fmt|check` (does not exist yet)
 - Organisation: `iolite-Team` on GitHub — `github.com/iolite-Team/iolite`
   (the plain `iolite` org name was already taken)
+- Default branch: `development`
