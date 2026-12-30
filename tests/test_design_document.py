@@ -125,6 +125,14 @@ class DesignDocumentTests(unittest.TestCase):
                 return ref
         return None
 
+    def test_package_json_keywords_count(self):
+        import json
+        pkg_path = REPO_ROOT / "harness" / "package.json"
+        self.assertTrue(pkg_path.is_file())
+        data = json.loads(pkg_path.read_text(encoding="utf-8"))
+        keywords = data.get("keywords", [])
+        self.assertGreaterEqual(len(keywords), 20, "Package should have at least 20 discoverability keywords/tags")
+
 
 if __name__ == "__main__":
     unittest.main()
