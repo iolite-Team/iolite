@@ -226,3 +226,11 @@ node harness/evidence.mjs # prints the gate metrics
 ```
 
 The runner exits non-zero if any spec fails, so it is CI-friendly.
+
+---
+
+## 9. Issue #3 — Better Discoverability (Milestone v0.1.0)
+
+To maximize discoverability (`iolite-Team/iolite#3`), package keywords / metadata tags and git tags have been expanded to 20 items:
+- **Package keywords (`harness/package.json`)**: 20 descriptive keywords (`iolite`, `iolite-language`, `ai-first`, `ai-agents`, `transpiler`, `html-css-js`, `reactivity`, `signals`, `effects`, `parser`, `lexer`, `compiler`, `dsl`, `zero-boilerplate`, `single-file`, `canonical-formatter`, `lsp`, `frontend`, `ecosystem`, `v0.1.0`).
+- **Git tags**: 20 semantic and topic-based tags created in the repository.
