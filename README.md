@@ -75,6 +75,9 @@ once.
 
 ```
 README.md          this file
+CONTRIBUTING.md    roles, branch/commit/PR rules, agent workflow
+CODEOWNERS         maintainers auto-review every PR
+.github/           PR + issue templates (blank issues disabled)
 docs/SPEC.md       principles, targets, open design questions
 docs/ROADMAP.md    phases from spec to transpiler
 LICENSE            MIT

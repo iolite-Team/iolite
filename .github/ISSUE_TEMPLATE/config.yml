@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Contributing guide
+    url: https://github.com/iolite-Team/iolite/blob/development/CONTRIBUTING.md
+    about: Roles, branch/commit/PR rules, and the agent workflow — read before opening a PR.
