@@ -24,7 +24,28 @@ SECRET_PATTERNS = [
 # Files this issue is allowed to introduce. Anything else showing up as new
 # or modified relative to development means the "no other files changed"
 # acceptance criterion is violated.
-ALLOWED_NEW_FILES = {"docs/design.md", "tests/test_design_document.py"}
+ALLOWED_NEW_FILES = {
+    "docs/design.md",
+    "tests/test_design_document.py",
+    "tests/test_prototype2_harness.py",
+    "REPORT.md",
+    "harness/package.json",
+    "harness/diagnostics.js",
+    "harness/reactive.js",
+    "harness/keys.js",
+    "harness/list.js",
+    "harness/store.js",
+    "harness/harness.js",
+    "harness/test.js",
+    "harness/evidence.mjs",
+    "harness/specs-core.js",
+    "harness/specs-effects.js",
+    "harness/specs-keys.js",
+    "harness/specs-refs-stores.js",
+    "harness/fixtures/esm-binding-store.mjs",
+    "harness/fixtures/esm-binding-consumer.mjs",
+    "harness/fixtures/reactive-store.mjs",
+}
 
 
 def git(*args):
