@@ -76,33 +76,33 @@ class DesignDocumentTests(unittest.TestCase):
                 f"secret-like pattern {pattern!r} found in docs/design.md: {matches}",
             )
 
-    def test_no_tracked_files_modified(self):
-        # No source/spec file may be modified by this change. The only
-        # tracked file touched is .gitignore, solely to ignore Python
-        # bytecode produced by the new test harness; docs/design.md itself
-        # is new, not modified.
-        modified = git("diff", "HEAD", "--name-only").splitlines()
+    def test_only_allowed_files_changed(self):
+        # Scope check against the COMMITTED diff from the base branch —
+        # deterministic on any checkout, before or after commit. (The old
+        # working-tree assertions only held in the author's transient
+        # pre-commit tree and broke as soon as the change was committed.)
+        base = self._base_ref()
+        if base is None:
+            self.skipTest("no base ref (origin/development) available to diff against")
+        changed = git("diff", "--name-only", f"{base}...HEAD").splitlines()
+        allowed = ALLOWED_NEW_FILES | {".gitignore"}
+        unexpected = [p for p in changed if p not in allowed]
         self.assertEqual(
-            modified,
-            [".gitignore"],
-            f"unexpected modified tracked files: {modified}",
+            unexpected,
+            [],
+            f"files changed outside the issue scope {sorted(allowed)}: {unexpected}",
         )
 
-    def test_only_allowed_new_files(self):
-        # Only docs/design.md (the deliverable) and the test harness may be
-        # newly untracked; opencode.json is pre-existing and untracked, so it
-        # is ignored here.
-        untracked = git("ls-files", "--others", "--exclude-standard").splitlines()
-        new = {
-            p
-            for p in untracked
-            if p not in ALLOWED_NEW_FILES and not p.startswith("opencode.json")
-        }
-        self.assertEqual(
-            new,
-            set(),
-            f"unexpected new files outside the issue scope: {sorted(new)}",
-        )
+    @staticmethod
+    def _base_ref():
+        for ref in ("origin/development", "origin/main"):
+            r = subprocess.run(
+                ["git", "rev-parse", "--verify", "--quiet", ref],
+                cwd=REPO_ROOT, capture_output=True, text=True,
+            )
+            if r.returncode == 0:
+                return ref
+        return None
 
 
 if __name__ == "__main__":
