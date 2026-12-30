@@ -1,0 +1,13 @@
+{
+  "name": "iolite-proto2-reactivity",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Prototype 2 (design §12.1 row 2): minimal Iolite reactive core — state/derived/effect/refs/keys/stores — with adversarial specs. Zero runtime dependencies.",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "test": "node test.js",
+    "specs": "node test.js",
+    "evidence": "node evidence.mjs"
+  }
+}
