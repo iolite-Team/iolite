@@ -70,6 +70,19 @@ once.
   that a human could still read at a glance.
 - Never emit boilerplate "for safety" — if the spec says the transpiler
   generates it, don't write it.
+- Follow [CONTRIBUTING.md](CONTRIBUTING.md): issue → branch → PR against
+  `development`, commits reference the issue ID.
+
+## Autonomous agent loop
+
+The [agentic loop](https://github.com/iolite-Team/agentic-loop) works
+this repo's issues end-to-end: it syncs every org repo, assigns itself
+an issue, adds it to the next milestone, codes it with rotating
+OpenCode/Kilo providers, writes and runs tests, opens a PR, answers
+review feedback, and merges under the gate in its README. Language
+work (lexer, parser, transpiler) arrives as issues here and the loop
+picks it up like any other repo — see `docs/ROADMAP.md` for the phases
+it will be building toward.
 
 ## Repository layout
 
