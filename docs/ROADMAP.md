@@ -1,0 +1,32 @@
+# Iolite — roadmap
+
+## Phase 0 — Name and spec (this repository)
+
+- [x] Name chosen: **Iolite**, after the dichroic mineral
+- [x] Draft spec with principles and open questions (`docs/SPEC.md`)
+- [ ] GitHub organisation `iolite` created, repository moved under it
+- [ ] Grammar sketch frozen enough to implement against
+
+## Phase 1 — Front end
+
+- [ ] Lexer and parser for the frozen grammar sketch
+- [ ] Canonical formatter — one program, one shape
+- [ ] Editor grammar (syntax highlighting) for `.iol` files
+
+## Phase 2 — Transpiler MVP
+
+- [ ] `.iol` → HTML + CSS + JS for structure, style, state, handlers
+- [ ] Raw HTML/CSS/JS escape blocks
+- [ ] Benchmark programs (counter, todo, form) with token counts
+      published against hand-written HTML + CSS + JS equivalents
+
+## Phase 3 — Agent tooling
+
+- [ ] `iolite check` with stable, machine-readable diagnostics
+- [ ] LSP support so agents and editors share one parser
+- [ ] Spec kept context-window-sized; changes versioned with the grammar
+
+## Phase 4 — Ecosystem (only if Phase 2 earns it)
+
+- [ ] Component/module conventions, package naming under the org
+- [ ] Examples gallery, each with its token-cost comparison

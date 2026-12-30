@@ -1,0 +1,88 @@
+# Iolite
+
+**One tiny source. Three outputs: HTML + CSS + JS.**
+
+Iolite is a programming language designed for AI agents first. It aims to
+say the same thing as hand-written HTML, CSS, and JavaScript in far fewer
+characters and tokens — with no boilerplate, no imports, no file skeletons,
+and no syntax the reader has to decode. A transpiler turns one `.iol` file
+into the three files a browser needs.
+
+> **Status: Phase 0 — design only.** There is no compiler yet. This
+> repository holds the language's name, principles, and draft spec.
+> Syntax shown below is illustrative, not final, and nothing here runs.
+
+## Why "Iolite"?
+
+Iolite is a dichroic mineral: a single crystal that shows different colours
+depending on the angle you view it from. That is the whole idea of the
+language in one stone — **one source, viewed from three angles, produces
+three outputs**: structure becomes HTML, style becomes CSS, behaviour
+becomes JS.
+
+## The idea
+
+AI agents write most new code now, and they pay for every token. HTML, CSS,
+and JS each repeat themselves: tags open and close, selectors restate class
+names, entry points and imports frame every file. Iolite removes that
+duplication at the language level:
+
+- **No boilerplate** — no doctype, no `<head>`, no script tags, no import
+  ceremony. The transpiler emits all of it.
+- **One file** — structure, style, and behaviour live together, so nothing
+  is said twice and no tokens are spent keeping three files in sync.
+- **Fewest characters that still read clearly** — short keywords and
+  symbols where they are unambiguous, full words where brevity would force
+  the reader (human or agent) to guess.
+- **One way to write it** — a canonical formatter, so agents never spend
+  tokens deciding between equivalent spellings, and diffs stay tiny.
+
+The full design constraints are in [docs/SPEC.md](docs/SPEC.md), and the
+build order is in [docs/ROADMAP.md](docs/ROADMAP.md).
+
+## Illustrative sketch (not final syntax)
+
+```iolite
+# draft only — grammar is not frozen, see docs/SPEC.md
+app "Counter"
+  h1 "Counter"
+  p @count
+  button "+1" -> count++
+  button "Reset" -> count = 0
+
+style
+  body: font system, center, pad 2rem
+  button: pad .5rem 1rem, round .5rem, pointer
+
+state
+  count = 0
+```
+
+The same app in separate HTML, CSS, and JS files repeats the element names,
+the wiring, and the scaffolding several times over. Iolite states each fact
+once.
+
+## For agents
+
+- Read [docs/SPEC.md](docs/SPEC.md) — it is kept short enough to fit in a
+  context window whole.
+- Trust the formatter's shape over your habits: prefer the shortest form
+  that a human could still read at a glance.
+- Never emit boilerplate "for safety" — if the spec says the transpiler
+  generates it, don't write it.
+
+## Repository layout
+
+```
+README.md          this file
+docs/SPEC.md       principles, targets, open design questions
+docs/ROADMAP.md    phases from spec to transpiler
+LICENSE            MIT
+```
+
+No source code exists yet, by design: the spec comes first, so the
+transpiler implements a language instead of inventing one as it goes.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
