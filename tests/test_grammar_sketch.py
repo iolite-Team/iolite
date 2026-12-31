@@ -1,4 +1,4 @@
-"""Acceptance tests for the frozen grammar sketch (issue #16).
+"""Acceptance tests for the frozen grammar sketch (issue #19).
 
 The deliverable is docs/GRAMMAR.md: a stable, documented syntax sketch
 frozen at v0.1.0, complete enough for Phase 1 (lexer/parser) work to
@@ -16,6 +16,7 @@ GRAMMAR_PATH = REPO_ROOT / "docs" / "GRAMMAR.md"
 SPEC_PATH = REPO_ROOT / "docs" / "SPEC.md"
 README_PATH = REPO_ROOT / "README.md"
 ROADMAP_PATH = REPO_ROOT / "docs" / "ROADMAP.md"
+DESIGN_PATH = REPO_ROOT / "docs" / "design.md"
 
 SECRET_PATTERNS = [
     re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
@@ -151,6 +152,23 @@ class GrammarSketchTests(unittest.TestCase):
             with self.subTest(excluded=excluded):
                 self.assertIn(excluded, section)
 
+    def test_patch_clarifications_present(self) -> None:
+        # Non-breaking wording clarifications (§13: no version bump):
+        # they pin choices a Phase 1 implementer would otherwise guess.
+        for phrase in (
+            "Whole-line `//` comments are trivia anywhere",
+            "including newlines inside the import-clause braces",
+            "requires at least one prop",  # §4 / §13 amendment entry
+            "a bare `props` line is",
+            "may begin immediately after the `>`",
+            "including\nan interpolation-only line beginning with `{`",
+            "is a parse error (no guessed directives)",
+            "`ref` takes no `export`",
+            "no version bump",
+        ):
+            with self.subTest(phrase=phrase[:40]):
+                self.assertIn(phrase, self.text)
+
     def test_no_secrets_in_grammar(self) -> None:
         for pattern in SECRET_PATTERNS:
             with self.subTest(pattern=pattern.pattern):
@@ -168,6 +186,20 @@ class CrossDocumentConsistencyTests(unittest.TestCase):
         self.assertIn("docs/GRAMMAR.md", readme)
         self.assertIn("let count = state(0)", readme)
         self.assertNotIn('app "Counter"', readme)
+
+    def test_design_agrees_sketch_is_frozen(self) -> None:
+        # The design's pre-freeze status is about the *final* freeze
+        # (§6/§9 gates); it must not contradict the checked roadmap item
+        # by still calling the grammar sketch unchecked/unfrozen.
+        design = DESIGN_PATH.read_text(encoding="utf-8")
+        self.assertIn("docs/GRAMMAR.md", design)
+        self.assertIn("sole exception", design)
+        self.assertNotIn("still unchecked", design)
+        self.assertNotIn("## 5. Language surface (not frozen)", design)
+
+    def test_spec_open_questions_marked_historical(self) -> None:
+        spec = SPEC_PATH.read_text(encoding="utf-8")
+        self.assertIn("historical questions as first posed", spec)
 
     def test_roadmap_item_checked(self) -> None:
         roadmap = ROADMAP_PATH.read_text(encoding="utf-8")

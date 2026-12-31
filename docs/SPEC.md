@@ -101,7 +101,9 @@ script facet); one public component per file with capitalised imported
 tags and one slot mechanism; file-per-module with named imports and a
 `#js`/`#css` facet selector; raw blocks are the `<style>`/`<script>`
 facets plus the `#html` directive. The semantics behind those spellings
-remain open until the design §6/§9 gates pass.
+remain open until the design §6/§9 gates pass. The bullets below are the
+historical questions as first posed; they are retained for provenance, and
+only their semantic residue remains open.
 
 - Blocks: indentation, or a single-character delimiter? (Token cost vs.
   patch stability when lines move.)

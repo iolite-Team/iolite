@@ -169,7 +169,7 @@ class DesignDocumentTests(unittest.TestCase):
 
     @staticmethod
     def _base_ref():
-        for ref in ("origin/development", "origin/main"):
+        for ref in ("development", "origin/development", "origin/main"):
             r = subprocess.run(
                 ["git", "rev-parse", "--verify", "--quiet", ref],
                 cwd=REPO_ROOT, capture_output=True, text=True,

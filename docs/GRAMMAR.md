@@ -2,7 +2,7 @@
 
 **Grammar version:** 0.1.0
 **Status:** Frozen sketch — the syntax Phase 1 (lexer/parser) implements
-against. Introduced by issue #16; merging that change is the reviewer
+against. Introduced by issue #19; merging that change is the reviewer
 confirmation that no breaking changes to this syntax are expected for
 v0.1.0 (see §13 for the change procedure if that expectation ever fails).
 
@@ -33,7 +33,7 @@ Module kinds are derived from which facets are present: markup present
 → utility module; only imports + style → style-only module. A module
 with none of markup/style/script content is invalid (W1, §10).
 
-Only the canonical AI-minimal profile (§11 examples) is in this grammar.
+Only the canonical AI-minimal profile (§9 examples) is in this grammar.
 The human-expanded form is a generated view of the same AST, not a
 second syntax to parse (D11).
 
@@ -53,7 +53,9 @@ second syntax to parse (D11).
   style/script facet content).
 - **Comments.** A markup comment is a whole line whose first
   non-space characters are `//`; it is trivia (never emitted) and does
-  not affect indentation. `//` and `/* … */` comments are also trivia
+  not affect indentation. Whole-line `//` comments are trivia anywhere
+  outside the style/script facets (prologue, between facets, and
+  markup). `//` and `/* … */` comments are also trivia
   inside JS contexts (imports, props defaults, expressions, script
   facet), per the host grammar. `//` inside markup *text* is literal
   text — only line-initial `//` comments.
@@ -96,6 +98,10 @@ import_clause ::= identifier                                (default: the
 import_spec   ::= identifier ["as" identifier]
 ```
 
+Whitespace, including newlines inside the import-clause braces, is
+insignificant here; a declaration ends after its specifier string (with
+the optional `;` consumed if present).
+
 The specifier string is a relative (`./`, `../`), project-root (`/`), or
 bare package specifier. A facet selector is the literal suffix `#js` or
 `#css` appended inside the specifier string, e.g.
@@ -111,8 +117,10 @@ prop       ::= identifier ["=" js_expression]
 
 The declaration ends at a newline at bracket depth 0 (commas and
 newlines inside `()`, `[]`, `{}`, strings, or comments do not split or
-end it). A prop without `=` is required; with `=` the expression is its
-per-instance default (evaluation order and reference restrictions: D7,
+end it). The grammar requires at least one prop: a bare `props` line is
+a parse error — omit the declaration instead. A prop without `=` is
+required; with `=` the expression is its per-instance default
+(evaluation order and reference restrictions: D7,
 W6). There is no type annotation syntax in v0.1.0 (D15).
 
 ## 5. Markup
@@ -170,10 +178,13 @@ compiler meaning (§5.5, §8); `slot="name"` is defined in §6.
 
 ### 5.4 Text and interpolation
 
-Inline content after `>` (separated by spaces; leading/trailing spaces
-stripped) and standalone text lines (a block line whose first
-non-space characters are not `<`, `#`, `{`, or a `//` comment) are sequences of text
-chunks and interpolations to end-of-line:
+Inline content after `>` may begin immediately after the `>` (as in
+`<p>Count: {count}`) or after spaces; any spaces after `>` and trailing
+spaces are stripped. Standalone text lines (a block line whose first
+non-space characters are not `<`, `#`, or a `//` comment) are likewise
+sequences of text chunks and interpolations to end-of-line — including
+an interpolation-only line beginning with `{`, which is a child node
+by itself:
 
 ```text
 inline_content ::= (text_chunk | interpolation)+
@@ -212,6 +223,10 @@ expression parser.
   index (D6 — key validation is semantic, W7).
 - `#html` — renders the string value of its expression as raw HTML.
   It is the one explicit dangerous construct (D12) and takes no block.
+
+A block line beginning with `#` that is none of `#if`/`#else`/`#for`/
+`#html` is a parse error (no guessed directives); `#else` pairing is
+checked under W2.
 
 ## 6. Components and slots (syntax)
 
@@ -270,7 +285,9 @@ declared name are ordinary JS identifiers the compiler rewrites (D6):
 
 `let` + `state(…)` is mutable reactive state, `const` + `derived(…)`
 is a read-only computed value, `ref(…)` is a DOM ref cell bindable via
-`ref={identifier}` (§5.3). Placement: top level of the script facet
+`ref={identifier}` (§5.3). Only `state`/`derived` may carry `export`
+(utility-module shared stores, §9); `ref` takes no `export`, as refs are
+per-instance DOM cells. Placement: top level of the script facet
 only, never nested in functions or conditionals (W5). No other
 declaration spellings exist — `state`/`derived`/`ref` used any other
 way are plain JS calls to (absent) user functions and will fail
@@ -383,5 +400,10 @@ non-breaking clarifications (wording, examples, error-message text)
 may land as patch clarifications without a bump. Amendments append a
 dated entry here rather than rewriting history:
 
-- 0.1.0 (issue #16): initial freeze, reconciling `docs/SPEC.md`,
+- 0.1.0 (issue #19): initial freeze, reconciling `docs/SPEC.md`,
   `docs/plan.md` D1–D16, and `docs/design.md` §5 into one syntax.
+- 0.1.0 patch clarifications (issue #19 review pass, no version bump):
+  trivia comments in the prologue, multi-line import clauses, at least
+  one prop required, inline content may abut `>`, interpolation-only
+  text lines, unknown `#` directives are parse errors, and `ref` takes
+  no `export`. Wording only — no accepted syntax changed.
