@@ -94,6 +94,7 @@ class GrammarSketchTests(unittest.TestCase):
             "11. Not part of this grammar",
             "12. Deferred decisions",
             "13. Freeze and change procedure",
+            "14. Grammar production index",
         ):
             with self.subTest(heading=heading):
                 self.assertIn(f"## {heading}", self.text)
@@ -121,6 +122,29 @@ class GrammarSketchTests(unittest.TestCase):
         ):
             with self.subTest(production=production.strip()):
                 self.assertIn(production, self.text)
+
+    def test_production_index_consolidates_all_productions(self) -> None:
+        # §14: a Phase 1 implementer should find every core production
+        # in one consolidated index, not scattered across sections.
+        index = self.text.split("## 14. Grammar production index")[1]
+        for production in (
+            "module       ::= import_decl* props_decl? markup? style_facet? script_facet?",
+            "import_decl   ::= \"import\" string [\";\"]",
+            "import_clause ::= identifier",
+            "import_spec   ::= identifier [\"as\" identifier]",
+            "props_decl   ::= \"props\" prop (\",\" prop)*",
+            "prop         ::= identifier [\"=\" js_expression]",
+            "markup       ::= node+",
+            "block        ::= node+",
+            "node         ::= element | directive | text_line",
+            "element      ::= \"<\" tag_name attribute* \">\" [inline_content] [block]",
+            "attribute    ::= attr_name",
+            "directive    ::= \"#if\" js_expression block [\"#else\" block]",
+            "style_facet  ::= \"<style>\" raw_css \"</style>\"",
+            "script_facet ::= \"<script>\" raw_js \"</script>\"",
+        ):
+            with self.subTest(production=production[:30]):
+                self.assertIn(production, index)
 
     def test_block_and_node_productions_defined(self) -> None:
         # block and node are referenced by element (§5.2) and

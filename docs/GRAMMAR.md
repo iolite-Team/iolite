@@ -431,3 +431,47 @@ dated entry here rather than rewriting history:
 - 0.1.0 patch clarification (issue #19 follow-up, no version bump):
   explicit `block`/`node` productions defined in §5.1. Wording only —
   no accepted syntax changed.
+
+## 14. Grammar production index
+
+All EBNF productions from §1–§8, consolidated in one place so a Phase 1
+lexer/parser can be implemented against this document without hunting
+through sections. Lexical tokens (`string`, `character`, whitespace) and
+host-language expressions (`js_expression`) follow §2 and the host
+grammars (§7 CSS, §8 ECMAScript); they are not redefined here.
+
+```text
+module       ::= import_decl* props_decl? markup? style_facet? script_facet?
+import_decl   ::= "import" string [";"]
+              | "import" import_clause "from" string [";"]
+import_clause ::= identifier
+              | "{" [import_spec ("," import_spec)* [","]] "}"
+              | identifier "," "{" [import_spec ("," import_spec)* [","]] "}"
+import_spec   ::= identifier ["as" identifier]
+props_decl   ::= "props" prop ("," prop)*
+prop         ::= identifier ["=" js_expression]
+markup       ::= node+
+block        ::= node+
+node         ::= element | directive | text_line
+element      ::= "<" tag_name attribute* ">" [inline_content] [block]
+tag_name     ::= html_name | component_name
+html_name    ::= [a-z][A-Za-z0-9_.:-]*
+component_name ::= [A-Z][A-Za-z0-9_$]*
+attribute    ::= attr_name
+              | attr_name "=" (string | "{" js_expression "}")
+              | "{" "..." js_expression "}"
+attr_name    ::= [A-Za-z_][A-Za-z0-9_.:-]*
+inline_content ::= (text_chunk | interpolation)+
+interpolation  ::= "{" js_expression "}"
+text_chunk     ::= character+
+text_line      ::= (text_chunk | interpolation)+
+directive    ::= "#if" js_expression block ["#else" block]
+              | "#for" identifier ["," identifier] "in" js_expression block
+              | "#html" js_expression
+style_facet  ::= "<style>" raw_css "</style>"
+script_facet ::= "<script>" raw_js "</script>"
+```
+
+`raw_css` and `raw_js` are verbatim host-language captures (§7, §8);
+no Iolite syntax is recognised inside them. `js_expression` is a host
+ECMAScript expression (§8), parsed by the chosen JS parser (§12).
