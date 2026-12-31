@@ -16,7 +16,7 @@
 
 ## Phase 1 — Front end
 
-- [ ] Lexer and parser for the frozen grammar sketch
+- [x] Lexer and parser for the frozen grammar sketch
 - [ ] Canonical formatter — one program, one shape
 - [ ] Editor grammar (syntax highlighting) for `.iol` files
 
