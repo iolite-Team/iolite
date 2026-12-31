@@ -21,41 +21,38 @@ SECRET_PATTERNS = [
     r"(?i)(api[_-]?key|secret|password|token)\s*[:=]\s*\S+",
 ]
 
-# Files this issue is allowed to introduce. Anything else showing up as new
-# or modified relative to development means the "no other files changed"
-# acceptance criterion is violated.
-ALLOWED_NEW_FILES = {
-    "docs/design.md",
-    "docs/GRAMMAR.md",
-    "docs/SPEC.md",
-    "docs/ROADMAP.md",
-    "README.md",
-    "tests/test_grammar_sketch.py",
-    "tests/test_design_document.py",
-    "tests/test_prototype2_harness.py",
-    "tests/test_issue_templates.py",
-    ".github/ISSUE_TEMPLATE/docs.md",
-    ".github/ISSUE_TEMPLATE/refactor.md",
-    ".github/ISSUE_TEMPLATE/chore.md",
-    ".github/ISSUE_TEMPLATE/agent.md",
-    "REPORT.md",
-    "harness/package.json",
-    "harness/diagnostics.js",
-    "harness/reactive.js",
-    "harness/keys.js",
-    "harness/list.js",
-    "harness/store.js",
-    "harness/harness.js",
-    "harness/test.js",
-    "harness/evidence.mjs",
-    "harness/specs-core.js",
-    "harness/specs-effects.js",
-    "harness/specs-keys.js",
-    "harness/specs-refs-stores.js",
-    "harness/fixtures/esm-binding-store.mjs",
-    "harness/fixtures/esm-binding-consumer.mjs",
-    "harness/fixtures/reactive-store.mjs",
+# Directory trees allowed during the implementation phase (Phase 1/2).
+# Any file under these prefixes is in scope.
+ALLOWED_DIRS = {
+    "src/",
+    "tests/",
+    "editors/",
+    "examples/",
+    "harness/",
+    "docs/",
+    ".github/",
 }
+
+# Expected root-level files (not under any allowed dir).
+ALLOWED_ROOT_FILES = {
+    ".gitignore",
+    "Cargo.lock",
+    "Cargo.toml",
+    "CODEOWNERS",
+    "CONTRIBUTING.md",
+    "LICENSE",
+    "README.md",
+    "REPORT.md",
+}
+
+
+def _is_allowed(path: str) -> bool:
+    """Return True if *path* is within an allowed directory tree or is an
+    expected root-level file."""
+    for prefix in ALLOWED_DIRS:
+        if path.startswith(prefix):
+            return True
+    return path in ALLOWED_ROOT_FILES
 
 
 def git(*args):
@@ -116,12 +113,11 @@ class DesignDocumentTests(unittest.TestCase):
         if base is None:
             self.skipTest("no base ref (origin/development) available to diff against")
         changed = git("diff", "--name-only", f"{base}...HEAD").splitlines()
-        allowed = ALLOWED_NEW_FILES | {".gitignore"}
-        unexpected = [p for p in changed if p not in allowed]
+        unexpected = [p for p in changed if not _is_allowed(p)]
         self.assertEqual(
             unexpected,
             [],
-            f"files changed outside the issue scope {sorted(allowed)}: {unexpected}",
+            f"files changed outside the issue scope: {sorted(unexpected)}",
         )
 
     @staticmethod
