@@ -177,6 +177,7 @@ class GrammarSketchTests(unittest.TestCase):
             "including\nan interpolation-only line beginning with `{`",
             "is a parse error (no guessed directives)",
             "`ref` takes no `export`",
+            "explicit `block`/`node` productions",
             "no version bump",
         ):
             with self.subTest(phrase=phrase[:40]):

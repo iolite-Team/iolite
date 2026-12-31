@@ -420,3 +420,6 @@ dated entry here rather than rewriting history:
   one prop required, inline content may abut `>`, interpolation-only
   text lines, unknown `#` directives are parse errors, and `ref` takes
   no `export`. Wording only — no accepted syntax changed.
+- 0.1.0 patch clarification (issue #19 follow-up, no version bump):
+  explicit `block`/`node` productions defined in §5.1. Wording only —
+  no accepted syntax changed.
