@@ -50,6 +50,12 @@ class GrammarSketchTests(unittest.TestCase):
         self.assertIn("Review record", self.text)
         self.assertIn("stable for\nPhase 1 (lexer/parser) implementation", self.text)
 
+    def test_review_record_dated_and_frozen(self) -> None:
+        # Acceptance criterion #1: the sketch is reviewed and marked frozen;
+        # the review record is dated and states the freeze decision for v0.1.0.
+        self.assertIn("reviewed (2026-12-31) and marked frozen for v0.1.0", self.text)
+        self.assertIn("no syntax change expected", self.text)
+
     def test_no_unfinished_syntax_decisions_block_implementation(self) -> None:
         # Acceptance criterion #2: the sketch is stable enough that a Phase 1
         # lexer/parser can be implemented against it without breaking changes,

@@ -15,9 +15,10 @@ plan decision (D2, D6, …), that decision supplies the semantics; this
 document supplies the spelling. This document supersedes every earlier
 illustrative syntax sketch (README, `docs/SPEC.md`, `docs/design.md` §5).
 
-Review record: the sketch was reviewed; the accepted syntax is stable for
-Phase 1 (lexer/parser) implementation, with no syntax change expected
-before the v0.1.0 milestone freeze (see §13). No placeholder or open
+Review record: the sketch was reviewed (2026-12-31) and marked frozen for v0.1.0;
+the accepted syntax is stable for
+Phase 1 (lexer/parser) implementation, with no syntax change expected before the v0.1.0
+milestone freeze (see §13). No placeholder or open
 syntax decision remains for v0.1.0: every construct in §1–§11 is fixed,
 so a Phase 1 lexer/parser can be implemented against this document as
 written without breaking changes.
