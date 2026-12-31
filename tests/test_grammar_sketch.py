@@ -425,5 +425,165 @@ class CrossDocumentConsistencyTests(unittest.TestCase):
         )
 
 
+class InlineExampleConformanceTests(unittest.TestCase):
+    """The inline ``iolite`` code blocks in docs/GRAMMAR.md §9 are normative
+    for the frozen syntax (§1: "This document supersedes every earlier
+    illustrative syntax sketch"). A Phase 1 lexer/parser must accept them
+    as written, so they are locked to the frozen grammar here: if an inline
+    example stops conforming, the grammar and its own examples are out of
+    sync and the v0.1.0 freeze is broken."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.text = GRAMMAR_PATH.read_text(encoding="utf-8")
+        cls.blocks = cls._extract_iolite_blocks(cls.text)
+
+    @staticmethod
+    def _extract_iolite_blocks(text: str) -> list[str]:
+        """Return the contents of every ```iolite ... ``` code block."""
+        blocks: list[str] = []
+        pattern = re.compile(r"```iolite\n(.*?)\n```", re.DOTALL)
+        for m in pattern.finditer(text):
+            blocks.append(m.group(1))
+        return blocks
+
+    def test_inline_examples_exist(self) -> None:
+        self.assertGreater(len(self.blocks), 0, "GRAMMAR.md §9 must ship iolite examples")
+
+    def test_every_inline_example_decodes_as_utf8(self) -> None:
+        # §2: UTF-8 (one optional leading BOM is stripped).
+        for i, block in enumerate(self.blocks):
+            with self.subTest(example=i):
+                block.encode("utf-8").decode("utf-8")
+
+    def test_no_tabs_in_leading_indentation(self) -> None:
+        # §2: leading whitespace of a markup line is spaces only.
+        for i, block in enumerate(self.blocks):
+            for lineno, line in enumerate(block.splitlines(), 1):
+                with self.subTest(example=i, line=lineno):
+                    leading = re.match(r"[ \t]*", line).group(0)
+                    self.assertNotIn("\t", leading)
+
+    def test_no_excluded_superseded_constructs(self) -> None:
+        # §11: parsers must reject these and the formatter never emits them.
+        excluded = ("/>", "#else if", 'app "', "->", "import *")
+        for i, block in enumerate(self.blocks):
+            for lineno, line in enumerate(block.splitlines(), 1):
+                for token in excluded:
+                    with self.subTest(example=i, line=lineno, token=token):
+                        self.assertNotIn(token, line)
+
+    def test_element_tag_names_conform(self) -> None:
+        # §5.2: html_name = [a-z][A-Za-z0-9_.:-]*,
+        # component_name = [A-Z][A-Za-z0-9_$]*.
+        html = re.compile(r"[a-z][A-Za-z0-9_.:-]*")
+        component = re.compile(r"[A-Z][A-Za-z0-9_$]*")
+        for i, block in enumerate(self.blocks):
+            for lineno, line in enumerate(block.splitlines(), 1):
+                for match in re.finditer(r"<([A-Za-z][A-Za-z0-9_$.:-]*)\b", line):
+                    with self.subTest(example=i, line=lineno, tag=match.group(1)):
+                        self.assertTrue(
+                            html.fullmatch(match.group(1))
+                            or component.fullmatch(match.group(1)),
+                            f"non-conforming tag name {match.group(1)!r}",
+                        )
+
+    def test_directives_are_only_four_forms(self) -> None:
+        # §5.5: a block line beginning with # that is none of #if/#else/
+        # #for/#html is a parse error (no guessed directives).
+        directive = re.compile(r"#(if|else|for|html)\b")
+        for i, block in enumerate(self.blocks):
+            for lineno, line in enumerate(block.splitlines(), 1):
+                stripped = line.lstrip(" ")
+                if not stripped.startswith("#"):
+                    continue
+                with self.subTest(example=i, line=lineno):
+                    self.assertIsNotNone(
+                        directive.match(stripped),
+                        f"unknown directive {stripped.split()[0]!r}",
+                    )
+
+    def test_if_else_and_for_have_indented_blocks(self) -> None:
+        # §5.1/§5.5: #if/#else/#for require a non-empty child block, i.e.
+        # the next non-blank, non-comment line is indented deeper.
+        for i, block in enumerate(self.blocks):
+            lines = block.splitlines()
+            for lineno, line in enumerate(lines, 1):
+                stripped = line.lstrip(" ")
+                if not re.match(r"#(if|else|for)\b", stripped):
+                    continue
+                depth = len(line) - len(stripped)
+                found = False
+                for later in lines[lineno:]:
+                    later_stripped = later.lstrip(" ")
+                    if not later_stripped or later_stripped.startswith("//"):
+                        continue
+                    found = (len(later) - len(later_stripped)) > depth
+                    break
+                with self.subTest(example=i, line=lineno):
+                    self.assertTrue(
+                        found,
+                        f"{stripped.split()[0]} at inline example {i}:{lineno} "
+                        f"has no indented block",
+                    )
+
+    def test_props_declares_at_least_one_prop(self) -> None:
+        # §4 / §13: a bare `props` line is a parse error; at least one
+        # prop is required — omit the declaration instead.
+        for i, block in enumerate(self.blocks):
+            for lineno, line in enumerate(block.splitlines(), 1):
+                stripped = line.lstrip(" ")
+                if stripped.startswith("props") and (
+                    stripped == "props" or stripped.startswith("props ")
+                ):
+                    with self.subTest(example=i, line=lineno):
+                        self.assertNotEqual(stripped, "props")
+
+    def test_facet_order_is_frozen(self) -> None:
+        # §1 / §D8: imports, props?, markup, style?, script?
+        for i, block in enumerate(self.blocks):
+            lines = block.splitlines()
+            flat = [ln.strip() for ln in lines]
+            import_lines = [j for j, ln in enumerate(flat) if ln.startswith("import ")]
+            props_line = next(
+                (j for j, ln in enumerate(flat) if ln.startswith("props ")), None
+            )
+            style_open = next(
+                (j for j, ln in enumerate(flat) if ln == "<style>"), None
+            )
+            script_open = next(
+                (j for j, ln in enumerate(flat) if ln == "<script>"), None
+            )
+            markup_start = next(
+                (
+                    j
+                    for j, ln in enumerate(flat)
+                    if ln.startswith("<")
+                    and ln not in ("<style>", "</style>", "<script>", "</script>")
+                ),
+                None,
+            )
+            with self.subTest(example=i):
+                for j in import_lines:
+                    if props_line is not None:
+                        self.assertLess(j, props_line)
+                    if markup_start is not None:
+                        self.assertLess(j, markup_start)
+                if props_line is not None:
+                    if markup_start is not None:
+                        self.assertLess(props_line, markup_start)
+                    if style_open is not None:
+                        self.assertLess(props_line, style_open)
+                    if script_open is not None:
+                        self.assertLess(props_line, script_open)
+                if markup_start is not None:
+                    if style_open is not None:
+                        self.assertLess(markup_start, style_open)
+                    if script_open is not None:
+                        self.assertLess(markup_start, script_open)
+                if style_open is not None and script_open is not None:
+                    self.assertLess(style_open, script_open)
+
+
 if __name__ == "__main__":
     unittest.main()
