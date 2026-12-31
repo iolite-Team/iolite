@@ -26,6 +26,11 @@ SECRET_PATTERNS = [
 # acceptance criterion is violated.
 ALLOWED_NEW_FILES = {
     "docs/design.md",
+    "docs/GRAMMAR.md",
+    "docs/SPEC.md",
+    "docs/ROADMAP.md",
+    "README.md",
+    "tests/test_grammar_sketch.py",
     "tests/test_design_document.py",
     "tests/test_prototype2_harness.py",
     "tests/test_issue_templates.py",

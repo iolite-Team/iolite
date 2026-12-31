@@ -93,8 +93,13 @@ takes the same IR and produces one file.
 ## 5. Language surface (not frozen)
 
 The concrete syntax is illustrative and drawn from `docs/SPEC.md` and
-`docs/README.md`. Because nothing is frozen, this section records the current
-sketch only:
+`docs/README.md`. **Freeze-of-sketch update (issue #16):** the syntax
+sketch is now frozen at v0.1.0 in `docs/GRAMMAR.md`, which Phase 1
+implements against. That freezes the *sketch* only — the final freeze
+of grammar, runtime, and tooling contracts below still requires §6
+(prototypes) and §9 (benchmark) to pass, and any syntax change they
+force goes through the version-bump procedure in `docs/GRAMMAR.md` §13.
+This section records the current sketch only:
 
 - Indentation-delimited blocks (delimiter to be decided — see SPEC §5 open
   questions)
