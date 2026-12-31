@@ -1,0 +1,563 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Iolite",
+  "scopeName": "source.iolite",
+  "fileTypes": [
+    "iol"
+  ],
+  "patterns": [
+    {
+      "include": "#styleFacet"
+    },
+    {
+      "include": "#scriptFacet"
+    },
+    {
+      "include": "#comment"
+    },
+    {
+      "include": "#import"
+    },
+    {
+      "include": "#props"
+    },
+    {
+      "include": "#directive"
+    },
+    {
+      "include": "#tag"
+    },
+    {
+      "include": "#interpolation"
+    }
+  ],
+  "repository": {
+    "comment": {
+      "patterns": [
+        {
+          "name": "comment.line.double-slash.iolite",
+          "match": "^(\\s*)(//.*)$"
+        }
+      ]
+    },
+    "styleFacet": {
+      "name": "meta.facet.style.iolite",
+      "contentName": "source.css.embedded.iolite",
+      "begin": "^(<)(style)(>)\\s*$",
+      "end": "^(</)(style)(>)\\s*$",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.definition.tag.begin.iolite"
+        },
+        "2": {
+          "name": "entity.name.tag.facet.style.iolite"
+        },
+        "3": {
+          "name": "punctuation.definition.tag.end.iolite"
+        }
+      },
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.definition.tag.begin.iolite"
+        },
+        "2": {
+          "name": "entity.name.tag.facet.style.iolite"
+        },
+        "3": {
+          "name": "punctuation.definition.tag.end.iolite"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#css"
+        }
+      ]
+    },
+    "scriptFacet": {
+      "name": "meta.facet.script.iolite",
+      "contentName": "source.js.embedded.iolite",
+      "begin": "^(<)(script)(>)\\s*$",
+      "end": "^(</)(script)(>)\\s*$",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.definition.tag.begin.iolite"
+        },
+        "2": {
+          "name": "entity.name.tag.facet.script.iolite"
+        },
+        "3": {
+          "name": "punctuation.definition.tag.end.iolite"
+        }
+      },
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.definition.tag.begin.iolite"
+        },
+        "2": {
+          "name": "entity.name.tag.facet.script.iolite"
+        },
+        "3": {
+          "name": "punctuation.definition.tag.end.iolite"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#js"
+        }
+      ]
+    },
+    "css": {
+      "patterns": [
+        {
+          "include": "#cssComment"
+        },
+        {
+          "include": "#stringDouble"
+        },
+        {
+          "include": "#stringSingle"
+        },
+        {
+          "include": "#number"
+        },
+        {
+          "name": "meta.selector.css.iolite",
+          "match": "^\\s*([^{}/]+)(?=\\{)",
+          "captures": {
+            "1": {
+              "name": "entity.name.selector.css.iolite"
+            }
+          }
+        },
+        {
+          "name": "meta.property-name.css.iolite",
+          "match": "([a-zA-Z_-][a-zA-Z0-9_-]*)\\s*(?=:)",
+          "captures": {
+            "1": {
+              "name": "support.type.property-name.css.iolite"
+            }
+          }
+        },
+        {
+          "name": "punctuation.separator.key-value.css.iolite",
+          "match": ":"
+        },
+        {
+          "name": "punctuation.terminator.rule.css.iolite",
+          "match": ";"
+        }
+      ]
+    },
+    "js": {
+      "patterns": [
+        {
+          "include": "#jsComment"
+        },
+        {
+          "include": "#stringDouble"
+        },
+        {
+          "include": "#stringSingle"
+        },
+        {
+          "include": "#templateString"
+        },
+        {
+          "include": "#number"
+        },
+        {
+          "name": "keyword.control.js.iolite",
+          "match": "\\b(?:if|else|for|of|in|return|const|let|function|new|await|async|throw|try|catch|finally|switch|case|break|continue|default|export|from|import)\\b"
+        },
+        {
+          "name": "storage.type.js.iolite",
+          "match": "\\b(?:state|derived|ref|effect)\\b"
+        },
+        {
+          "name": "constant.language.js.iolite",
+          "match": "\\b(?:true|false|null|undefined)\\b"
+        },
+        {
+          "name": "variable.other.js.iolite",
+          "match": "\\b[A-Za-z_$][A-Za-z0-9_$]*\\b"
+        }
+      ]
+    },
+    "jsComment": {
+      "patterns": [
+        {
+          "name": "comment.line.double-slash.js.iolite",
+          "match": "//.*$"
+        },
+        {
+          "name": "comment.block.js.iolite",
+          "begin": "/\\*",
+          "end": "\\*/"
+        }
+      ]
+    },
+    "cssComment": {
+      "patterns": [
+        {
+          "name": "comment.block.css.iolite",
+          "begin": "/\\*",
+          "end": "\\*/"
+        }
+      ]
+    },
+    "import": {
+      "name": "meta.import.iolite",
+      "begin": "^(?=import\\b)",
+      "end": "$",
+      "patterns": [
+        {
+          "name": "keyword.control.import.iolite",
+          "match": "\\b(?:import|from|as)\\b"
+        },
+        {
+          "include": "#stringDouble"
+        },
+        {
+          "include": "#stringSingle"
+        },
+        {
+          "name": "punctuation.separator.comma.iolite",
+          "match": ","
+        },
+        {
+          "name": "punctuation.definition.block.iolite",
+          "match": "[{}]"
+        },
+        {
+          "name": "variable.other.import.iolite",
+          "match": "\\b[A-Za-z_$][A-Za-z0-9_$]*\\b"
+        }
+      ]
+    },
+    "props": {
+      "name": "meta.props.iolite",
+      "begin": "^(props)\\b",
+      "end": "$",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.declaration.props.iolite"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#jsComment"
+        },
+        {
+          "include": "#stringDouble"
+        },
+        {
+          "include": "#stringSingle"
+        },
+        {
+          "include": "#templateString"
+        },
+        {
+          "include": "#number"
+        },
+        {
+          "name": "keyword.operator.assignment.iolite",
+          "match": "="
+        },
+        {
+          "name": "punctuation.separator.comma.iolite",
+          "match": ","
+        },
+        {
+          "name": "constant.language.js.iolite",
+          "match": "\\b(?:true|false|null|undefined)\\b"
+        },
+        {
+          "name": "variable.other.prop.iolite",
+          "match": "\\b[A-Za-z_$][A-Za-z0-9_$]*\\b"
+        }
+      ]
+    },
+    "directive": {
+      "patterns": [
+        {
+          "name": "meta.directive.else.iolite",
+          "match": "^(\\s*)(#else)\\s*$",
+          "captures": {
+            "2": {
+              "name": "keyword.control.directive.iolite"
+            }
+          }
+        },
+        {
+          "name": "meta.directive.iolite",
+          "begin": "^(\\s*)(#if|#for|#html)\\b",
+          "end": "$",
+          "beginCaptures": {
+            "2": {
+              "name": "keyword.control.directive.iolite"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#expression"
+            }
+          ]
+        }
+      ]
+    },
+    "tag": {
+      "patterns": [
+        {
+          "name": "meta.tag.component.iolite",
+          "begin": "(<)([A-Z][A-Za-z0-9_$]*)",
+          "end": "(?=$)",
+          "beginCaptures": {
+            "1": {
+              "name": "punctuation.definition.tag.begin.iolite"
+            },
+            "2": {
+              "name": "entity.name.tag.component.iolite"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#tagAttributes"
+            },
+            {
+              "name": "punctuation.definition.tag.end.iolite",
+              "match": ">"
+            },
+            {
+              "include": "#interpolation"
+            }
+          ]
+        },
+        {
+          "name": "meta.tag.html.iolite",
+          "begin": "(<)([a-z][A-Za-z0-9_.:-]*)",
+          "end": "(?=$)",
+          "beginCaptures": {
+            "1": {
+              "name": "punctuation.definition.tag.begin.iolite"
+            },
+            "2": {
+              "name": "entity.name.tag.html.iolite"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#tagAttributes"
+            },
+            {
+              "name": "punctuation.definition.tag.end.iolite",
+              "match": ">"
+            },
+            {
+              "include": "#interpolation"
+            }
+          ]
+        }
+      ]
+    },
+    "tagAttributes": {
+      "patterns": [
+        {
+          "include": "#spreadAttribute"
+        },
+        {
+          "name": "meta.attribute.iolite",
+          "match": "([A-Za-z_][A-Za-z0-9_.:-]*)(=)\\s*",
+          "captures": {
+            "1": {
+              "name": "entity.other.attribute-name.iolite"
+            },
+            "2": {
+              "name": "punctuation.separator.key-value.iolite"
+            }
+          }
+        },
+        {
+          "include": "#stringDouble"
+        },
+        {
+          "include": "#stringSingle"
+        },
+        {
+          "include": "#attributeExpression"
+        },
+        {
+          "name": "entity.other.attribute-name.iolite",
+          "match": "\\b[A-Za-z_][A-Za-z0-9_.:-]*\\b"
+        }
+      ]
+    },
+    "spreadAttribute": {
+      "name": "meta.attribute.spread.iolite",
+      "begin": "(\\{)\\s*(\\.\\.\\.)",
+      "end": "(\\})",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.section.embedded.begin.iolite"
+        },
+        "2": {
+          "name": "keyword.operator.spread.iolite"
+        }
+      },
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.section.embedded.end.iolite"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#expression"
+        }
+      ]
+    },
+    "attributeExpression": {
+      "name": "meta.embedded.expression.iolite",
+      "begin": "\\{",
+      "end": "\\}",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.section.embedded.begin.iolite"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.section.embedded.end.iolite"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#expression"
+        }
+      ]
+    },
+    "interpolation": {
+      "name": "meta.interpolation.iolite",
+      "begin": "\\{",
+      "end": "\\}",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.section.interpolation.begin.iolite"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.section.interpolation.end.iolite"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#expression"
+        }
+      ]
+    },
+    "expression": {
+      "patterns": [
+        {
+          "include": "#jsComment"
+        },
+        {
+          "include": "#stringDouble"
+        },
+        {
+          "include": "#stringSingle"
+        },
+        {
+          "include": "#templateString"
+        },
+        {
+          "include": "#number"
+        },
+        {
+          "name": "keyword.operator.js.iolite",
+          "match": "=>|===|!==|==|!=|<=|>=|&&|\\|\\||\\?\\?|\\+\\+|--|[+\\-*/%<>=!?:]"
+        },
+        {
+          "name": "keyword.control.js.iolite",
+          "match": "\\b(?:in|of|new|typeof|instanceof|return)\\b"
+        },
+        {
+          "name": "constant.language.js.iolite",
+          "match": "\\b(?:true|false|null|undefined|this)\\b"
+        },
+        {
+          "name": "meta.function-call.js.iolite",
+          "match": "\\b([A-Za-z_$][A-Za-z0-9_$]*)(?=\\s*\\()",
+          "captures": {
+            "1": {
+              "name": "entity.name.function.js.iolite"
+            }
+          }
+        },
+        {
+          "name": "variable.other.js.iolite",
+          "match": "\\b[A-Za-z_$][A-Za-z0-9_$]*\\b"
+        },
+        {
+          "name": "punctuation.accessor.js.iolite",
+          "match": "[\\[\\]\\(\\)\\.,]"
+        }
+      ]
+    },
+    "stringDouble": {
+      "name": "string.quoted.double.iolite",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        {
+          "name": "constant.character.escape.iolite",
+          "match": "\\\\."
+        }
+      ]
+    },
+    "stringSingle": {
+      "name": "string.quoted.single.iolite",
+      "begin": "'",
+      "end": "'",
+      "patterns": [
+        {
+          "name": "constant.character.escape.iolite",
+          "match": "\\\\."
+        }
+      ]
+    },
+    "templateString": {
+      "name": "string.template.js.iolite",
+      "begin": "`",
+      "end": "`",
+      "patterns": [
+        {
+          "name": "constant.character.escape.iolite",
+          "match": "\\\\."
+        },
+        {
+          "name": "meta.template.expression.js.iolite",
+          "begin": "\\$\\{",
+          "end": "\\}",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.section.interpolation.begin.js.iolite"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.section.interpolation.end.js.iolite"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#expression"
+            }
+          ]
+        }
+      ]
+    },
+    "number": {
+      "name": "constant.numeric.iolite",
+      "match": "\\b(?:0[xX][0-9A-Fa-f]+|0[bB][01]+|0[oO][0-7]+|[0-9]+(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)\\b"
+    }
+  }
+}
