@@ -37,11 +37,3 @@
 
 - [ ] Component/module conventions, package naming under the org
 - [ ] Examples gallery, each with its token-cost comparison
-
-## Implementation language
-
-The compiler core (lexer, parser, AST, IR, code generators, CLI, formatter,
-LSP) is implemented in **Rust**, not JavaScript (docs/plan.md invariant #10,
-§D14). Only the runtime helper layer is authored JavaScript/TypeScript. Rust
-sources live at the repo root (`Cargo.toml` + `src/`), and CI runs `cargo
-test` against them.

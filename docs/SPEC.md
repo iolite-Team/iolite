@@ -110,10 +110,3 @@ not a claim.
 - Organisation: `iolite-Team` on GitHub — `github.com/iolite-Team/iolite`
   (the plain `iolite` org name was already taken)
 - Default branch: `development`
-
-## 7. Implementation language
-
-The compiler core (lexer, parser, IR, code generators, CLI, formatter, LSP)
-is written in **Rust**, not JavaScript. Only the runtime helper layer
-(signals, effects, list reconciliation, shared module stores) is authored
-JavaScript/TypeScript and embedded as a versioned asset, per docs/plan.md §D14.
