@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [development]
+  pull_request:
+    branches: [development]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # The compiler core (transpiler + CLI) is Rust, per issue #20.
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Run Rust tests (cargo test)
+        run: cargo test
+
+      # The runtime helper layer and small scripts stay JavaScript/Python;
+      # those suites run alongside the Rust core tests.
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Python test dependencies
+        run: pip install pytest
+
+      - name: Run Python test suite
+        run: python3 -m pytest -q
