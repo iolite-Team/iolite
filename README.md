@@ -8,9 +8,12 @@ characters and tokens — with no boilerplate, no imports, no file skeletons,
 and no syntax the reader has to decode. A transpiler turns one `.iol` file
 into the three files a browser needs.
 
-> **Status: Phase 0 — design only.** There is no compiler yet. This
-> repository holds the language's name, principles, and draft spec.
-> Syntax shown below is illustrative, not final, and nothing here runs.
+> **Status: Phase 0 — design only, grammar sketch frozen.** There is no
+> compiler yet. This repository holds the language's name, principles,
+> draft spec, and the grammar sketch frozen at v0.1.0 in
+> [docs/GRAMMAR.md](docs/GRAMMAR.md) — stable enough for the Phase 1
+> lexer/parser to implement against. Semantics and output shape are
+> still draft, and nothing here runs yet.
 
 ## Why "Iolite"?
 
@@ -40,22 +43,24 @@ duplication at the language level:
 The full design constraints are in [docs/SPEC.md](docs/SPEC.md), and the
 build order is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
-## Illustrative sketch (not final syntax)
+## Frozen grammar sketch (v0.1.0 — see docs/GRAMMAR.md)
 
 ```iolite
-# draft only — grammar is not frozen, see docs/SPEC.md
-app "Counter"
-  h1 "Counter"
-  p @count
-  button "+1" -> count++
-  button "Reset" -> count = 0
+props title = "Counter"
 
-style
-  body: font system, center, pad 2rem
-  button: pad .5rem 1rem, round .5rem, pointer
+<h1>{title}
+<p>Count: {count}
+<button onclick={() => count++}>+1
+<button onclick={() => count = 0}>Reset
 
-state
-  count = 0
+<style>
+  button { padding: .5rem 1rem; border-radius: .5rem; }
+</style>
+
+<script>
+  let count = state(0)
+  effect(() => { document.title = `${title}: ${count}` })
+</script>
 ```
 
 The same app in separate HTML, CSS, and JS files repeats the element names,
@@ -64,8 +69,9 @@ once.
 
 ## For agents
 
-- Read [docs/SPEC.md](docs/SPEC.md) — it is kept short enough to fit in a
-  context window whole.
+- Read [docs/GRAMMAR.md](docs/GRAMMAR.md) for the frozen v0.1.0 syntax,
+  and [docs/SPEC.md](docs/SPEC.md) for the principles behind it — both
+  are kept short enough to fit in a context window whole.
 - Trust the formatter's shape over your habits: prefer the shortest form
   that a human could still read at a glance.
 - Never emit boilerplate "for safety" — if the spec says the transpiler
@@ -91,6 +97,7 @@ README.md          this file
 CONTRIBUTING.md    roles, branch/commit/PR rules, agent workflow
 CODEOWNERS         maintainers auto-review every PR
 .github/           PR + issue templates (blank issues disabled)
+docs/GRAMMAR.md    frozen v0.1.0 grammar sketch (syntax to implement against)
 docs/SPEC.md       principles, targets, open design questions
 docs/ROADMAP.md    phases from spec to transpiler
 LICENSE            MIT
@@ -98,6 +105,8 @@ LICENSE            MIT
 
 No source code exists yet, by design: the spec comes first, so the
 transpiler implements a language instead of inventing one as it goes.
+The grammar sketch is now frozen (GRAMMAR.md v0.1.0); the lexer/parser
+is the next roadmap phase.
 
 ## License
 

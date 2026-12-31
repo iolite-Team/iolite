@@ -12,7 +12,7 @@
 - [x] Org + repo Actions workflow permissions set to `write`, with PR
       approval allowed (added `admin:org` scope to the same
       `Respectable-Octopus` login — no account switch)
-- [ ] Grammar sketch frozen enough to implement against
+- [x] Grammar sketch frozen enough to implement against (`docs/GRAMMAR.md` v0.1.0, issue #16)
 
 ## Phase 1 — Front end
 

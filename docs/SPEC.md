@@ -1,8 +1,11 @@
 # Iolite — draft specification
 
 Phase 0 draft. This document records principles and open questions.
-**No grammar is frozen yet and there is no implementation.** Any syntax
-shown anywhere in this repository is illustrative.
+The grammar sketch is **frozen at v0.1.0 in [docs/GRAMMAR.md](GRAMMAR.md)**
+(enough syntax to implement the Phase 1 lexer/parser against); there is
+still **no implementation**, and semantics/runtime output remain draft.
+Any other syntax shown anywhere in this repository is illustrative and
+superseded by GRAMMAR.md where they differ.
 
 ## 1. Purpose
 
@@ -32,8 +35,8 @@ whole programs. Concretely:
 - Keywords are as short as they can be while staying unambiguous
   (`fn`, not `define_a_new_function`).
 - One statement per line, so a change is one line and a diff is cheap.
-- A fact is stated once. If structure says `button "+1"`, styling and
-  behaviour attach to that same line instead of re-naming the element in
+- A fact is stated once. If structure says `<button>+1`, styling and
+  behaviour attach to that same element instead of re-naming it in
   two other files.
 
 ### 2.2 Readability is the floor, not the goal
@@ -79,7 +82,8 @@ will be abandoned for the languages it transpiles to.
 - No cleverness for its own sake — golfed syntax that humans cannot read
   fails principle 2.2.
 - No backward compatibility promises yet: the spec is draft, and breaking
-  changes are expected until the grammar is frozen.
+  *semantic* changes are expected until the final freeze. The v0.1.0
+  *syntax* in GRAMMAR.md is frozen; changing it follows GRAMMAR.md §13.
 
 ## 4. Success metric (to be measured, not claimed)
 
@@ -90,6 +94,14 @@ numbers is a roadmap item — until measured, token savings are a goal,
 not a claim.
 
 ## 5. Open questions
+
+The syntax-level answers are frozen in GRAMMAR.md v0.1.0: blocks are
+indentation-delimited; state is explicit (`state`/`derived` calls in the
+script facet); one public component per file with capitalised imported
+tags and one slot mechanism; file-per-module with named imports and a
+`#js`/`#css` facet selector; raw blocks are the `<style>`/`<script>`
+facets plus the `#html` directive. The semantics behind those spellings
+remain open until the design §6/§9 gates pass.
 
 - Blocks: indentation, or a single-character delimiter? (Token cost vs.
   patch stability when lines move.)
