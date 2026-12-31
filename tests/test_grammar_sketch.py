@@ -45,6 +45,23 @@ class GrammarSketchTests(unittest.TestCase):
         self.assertIn("reviewer", self.text.lower())
         self.assertIn("no breaking changes to this syntax are expected", self.text)
 
+    def test_review_recorded(self) -> None:
+        # The issue's first acceptance criterion: the sketch is reviewed.
+        self.assertIn("Review record", self.text)
+        self.assertIn("stable for\nPhase 1 (lexer/parser) implementation", self.text)
+
+    def test_no_unfinished_syntax_decisions_block_implementation(self) -> None:
+        # Acceptance criterion #2: the sketch is stable enough that a Phase 1
+        # lexer/parser can be implemented against it without breaking changes,
+        # so no unfinished markers (TBD/TODO/XXX/FIXME) may remain in it.
+        for marker in ("TBD", "TODO", "XXX", "FIXME"):
+            with self.subTest(marker=marker):
+                self.assertNotIn(marker, self.text)
+        self.assertIn("No placeholder or open", self.text)
+        self.assertIn("syntax decision remains for v0.1.0", self.text)
+        self.assertIn("implemented against this document as", self.text)
+        self.assertIn("without breaking changes", self.text)
+
     def test_freeze_scope_is_syntax_only_and_honest_about_gates(self) -> None:
         self.assertIn("syntax only", self.text)
         # Final freeze of semantics/runtime still gated by design §6/§9.
