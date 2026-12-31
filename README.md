@@ -90,6 +90,10 @@ work (lexer, parser, transpiler) arrives as issues here and the loop
 picks it up like any other repo — see `docs/ROADMAP.md` for the phases
 it will be building toward.
 
+## Editor support
+
+A TextMate grammar for `.iol` files is included at `editors/iolite.tmLanguage.json` (scope `source.iolite`), covering the v0.1.0 lexical rules from `docs/GRAMMAR.md`. To use it in VS Code, create a small local extension that contributes a language with extension `.iol` and a grammar pointing to this file (for example, copy or symlink this repo's `editors/` directory into the extension and register `editors/iolite.tmLanguage.json` under `contributes.grammars`), then load the extension in VS Code. No marketplace package is published in this issue.
+
 ## Repository layout
 
 ```
@@ -100,6 +104,7 @@ CODEOWNERS         maintainers auto-review every PR
 docs/GRAMMAR.md    frozen v0.1.0 grammar sketch (syntax to implement against)
 docs/SPEC.md       principles, targets, open design questions
 docs/ROADMAP.md    phases from spec to transpiler
+editors/           TextMate grammar and sample fixtures for .iol
 LICENSE            MIT
 ```
 
