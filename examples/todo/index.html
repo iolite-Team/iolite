@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Todo list</title>
+<style>
+li {
+  margin: .25rem 0;
+}
+button {
+  padding: .25rem .5rem;
+}
+</style>
+</head>
+<body>
+<h1>Todo list</h1>
+<form id="todo-form">
+<input placeholder="Add a task" name="task">
+<button type="submit">Add</button>
+</form>
+<ul id="list"></ul>
+<p id="empty">No items yet</p>
+<p id="count">0 items</p>
+<script>
+let items = []
+const form = document.getElementById('todo-form')
+const list = document.getElementById('list')
+const emptyEl = document.getElementById('empty')
+const countEl = document.getElementById('count')
+function render() {
+  list.textContent = ''
+  for (const item of items) {
+    const li = document.createElement('li')
+    li.textContent = item.text
+    list.appendChild(li)
+  }
+  const hasItems = items.length > 0
+  emptyEl.hidden = hasItems
+  countEl.hidden = !hasItems
+  countEl.textContent = items.length + ' items'
+}
+form.onsubmit = (event) => {
+  event.preventDefault()
+  render()
+}
+render()
+</script>
+</body>
+</html>
