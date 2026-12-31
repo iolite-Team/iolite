@@ -137,6 +137,11 @@ class DesignDocumentTests(unittest.TestCase):
     def test_references_plan_md_dependency(self):
         self.assertIn("docs/plan.md", self.text)
 
+    def test_implementation_language_section_retained(self):
+        self.assertIn("## 13. Implementation language", self.text)
+        self.assertIn("Rust sources live at the repository root", self.text)
+        self.assertIn("invariant #10", self.text)
+
     def test_no_secrets_included(self):
         for pattern in SECRET_PATTERNS:
             matches = re.findall(pattern, self.text)
