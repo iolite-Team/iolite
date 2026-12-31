@@ -99,6 +99,19 @@ class GrammarSketchTests(unittest.TestCase):
             with self.subTest(production=production.strip()):
                 self.assertIn(production, self.text)
 
+    def test_block_and_node_productions_defined(self) -> None:
+        # block and node are referenced by element (§5.2) and
+        # markup (§1) but must be explicit productions so a Phase 1
+        # implementer can build against them without guessing.
+        for production in (
+            "block   ::= node+",
+            "node    ::= element | directive | text_line",
+            "directive ::=",
+            "text_line ::=",
+        ):
+            with self.subTest(production=production.strip()):
+                self.assertIn(production, self.text)
+
     def test_import_forms_and_facet_selector(self) -> None:
         self.assertIn('"import" import_clause "from" string', self.text)
         self.assertIn("#js", self.text)

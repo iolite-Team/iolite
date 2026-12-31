@@ -137,6 +137,19 @@ content (§5.4) **or** a child block, never both, and directives
 `/>` exist in markup — a tag line with neither inline content nor a
 following deeper-indented block is an empty element.
 
+```text
+block   ::= node+           (lines indented deeper than the owning line;
+                             blank and comment lines are skipped)
+node    ::= element | directive | text_line
+directive ::= "#if" js_expression block ["#else" block]
+            | "#for" identifier ["," identifier] "in" js_expression block
+            | "#html" js_expression
+text_line ::= (text_chunk | interpolation)+
+```
+
+`block` is used by `element` (§5.2) and by `#if`/`#for` (§5.5).
+`node` is the markup content referenced by `markup ::= node+` in §1.
+
 ### 5.2 Elements and components
 
 ```text
