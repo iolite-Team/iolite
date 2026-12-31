@@ -55,6 +55,16 @@ ALLOWED_NEW_FILES = {
     "harness/fixtures/esm-binding-store.mjs",
     "harness/fixtures/esm-binding-consumer.mjs",
     "harness/fixtures/reactive-store.mjs",
+    # Issue #30: benchmark programs (counter/todo/form) with token counts
+    "examples/TOKENS.md",
+    "examples/count_tokens.py",
+    "examples/counter/counter.iol",
+    "examples/counter/index.html",
+    "examples/form/form.iol",
+    "examples/form/index.html",
+    "examples/todo/index.html",
+    "examples/todo/todo.iol",
+    "tests/test_benchmark_programs.py",
 }
 
 
