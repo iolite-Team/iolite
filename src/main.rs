@@ -1,27 +1,76 @@
 //! Iolite command-line interface.
 //!
-//! Phase 0: a thin wrapper around the compiler core. The grammar is not frozen
-//! (docs/SPEC.md), so `transpile` is a passthrough; real `build`/`fmt`/`check`
-//! subcommands land once the grammar sketch is frozen (docs/ROADMAP.md).
+//! A thin wrapper around the compiler core. `iolite <file.iol>` transpiles one
+//! source into JSON `{html, css, js}`; `parse`/`check` validate it.
 //! No external dependencies: the core and CLI are pure std.
 
 use std::env;
 use std::fs;
 use std::process;
 
-use iolite::transpile;
+use iolite::{parse, transpile, Diagnostic, Severity};
 
 fn main() {
     let args: Vec<String> = env::args().collect();
-    if args.len() != 2 {
-        eprintln!("usage: iolite <source.iol>");
-        process::exit(2);
-    }
 
-    let source = match fs::read_to_string(&args[1]) {
+    match args.as_slice() {
+        [_, cmd, file] if cmd == "parse" || cmd == "check" => {
+            run_parse(file);
+        }
+        [_, cmd] if cmd == "parse" || cmd == "check" => {
+            eprintln!("usage: iolite {cmd} <file.iol>");
+            process::exit(2);
+        }
+        [_, file] => {
+            run_transpile(file);
+        }
+        _ => {
+            eprintln!("usage: iolite <source.iol>");
+            eprintln!("       iolite parse <file.iol>");
+            eprintln!("       iolite check <file.iol>");
+            process::exit(2);
+        }
+    }
+}
+
+fn run_parse(file: &str) {
+    let source = match fs::read_to_string(file) {
         Ok(source) => source,
         Err(error) => {
-            eprintln!("error: cannot read {}: {}", args[1], error);
+            eprintln!("error: cannot read {file}: {error}");
+            process::exit(1);
+        }
+    };
+
+    match parse(&source) {
+        Ok(_) => {}
+        Err(diagnostics) => {
+            for diagnostic in &diagnostics {
+                eprintln!("{}", format_diagnostic(file, diagnostic));
+            }
+            process::exit(1);
+        }
+    }
+}
+
+fn format_diagnostic(file: &str, diagnostic: &Diagnostic) -> String {
+    let level = match diagnostic.severity {
+        Severity::Error => "error",
+        Severity::Warning => "warning",
+    };
+    format!(
+        "{file}:{}:{}: {level}: {}",
+        diagnostic.span.start.line,
+        diagnostic.span.start.column,
+        diagnostic.message
+    )
+}
+
+fn run_transpile(file: &str) {
+    let source = match fs::read_to_string(file) {
+        Ok(source) => source,
+        Err(error) => {
+            eprintln!("error: cannot read {file}: {error}");
             process::exit(1);
         }
     };
