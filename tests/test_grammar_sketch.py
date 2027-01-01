@@ -14,6 +14,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 GRAMMAR_PATH = REPO_ROOT / "docs" / "GRAMMAR.md"
 SPEC_PATH = REPO_ROOT / "docs" / "SPEC.md"
+DESIGN_PATH = REPO_ROOT / "docs" / "design.md"
 README_PATH = REPO_ROOT / "README.md"
 ROADMAP_PATH = REPO_ROOT / "docs" / "ROADMAP.md"
 
@@ -151,6 +152,46 @@ class GrammarSketchTests(unittest.TestCase):
             with self.subTest(excluded=excluded):
                 self.assertIn(excluded, section)
 
+    def test_facet_closer_whitespace_and_eof_defined(self) -> None:
+        # §7/§8 delimiting must be implementable without guessing:
+        # the closer tolerates trailing spaces like the opener, and a
+        # missing closer is an error, not silent EOF-as-content.
+        self.assertIn(
+            "(optional leading indentation and\ntrailing spaces)", self.text
+        )
+        self.assertIn(
+            "End of file before the closer is a\nparse error", self.text
+        )
+
+    def test_mixed_content_block_form_defined(self) -> None:
+        # §5.4: text beside child elements is written in block form,
+        # with a normative §9 example — a parser must not accept (or
+        # invent) a one-line mixture.
+        self.assertIn("Mixed content — text standing beside child elements", self.text)
+        self.assertIn("stripped of its indentation and trailing spaces", self.text)
+        self.assertIn("<p>\n  Hello\n  <b>world\n  !\n", self.text)
+
+    def test_w8_host_rejections_listed(self) -> None:
+        self.assertRegex(self.text, r"\*\*W8\*\* Script-facet host rejections")
+        for rejected in ("top-level `await`", "dynamic `import()`", "`import.meta`"):
+            with self.subTest(rejected=rejected):
+                self.assertIn(rejected, self.text)
+
+    def test_clarified_production_readings_pinned(self) -> None:
+        # §5.2: the ASCII production, not the JS-identifier gloss, is
+        # normative for component names.
+        self.assertIn("ASCII identifier shape", self.text)
+        self.assertIn("the\n                                                 production is normative", self.text)
+        # §8: only the state/derived productions may carry `export`.
+        self.assertIn("The `ref` and `effect` forms take no", self.text)
+        # §4: a prop default ends at a depth-0 comma or the newline.
+        self.assertIn(
+            "A default expression runs to the next comma at bracket depth 0",
+            self.text,
+        )
+        # §1: the worked examples live in §9, not §11.
+        self.assertIn("AI-minimal profile (§9 examples)", self.text)
+
     def test_no_secrets_in_grammar(self) -> None:
         for pattern in SECRET_PATTERNS:
             with self.subTest(pattern=pattern.pattern):
@@ -168,6 +209,20 @@ class CrossDocumentConsistencyTests(unittest.TestCase):
         self.assertIn("docs/GRAMMAR.md", readme)
         self.assertIn("let count = state(0)", readme)
         self.assertNotIn('app "Counter"', readme)
+
+    def test_design_agrees_sketch_is_frozen(self) -> None:
+        # design.md distinguishes the frozen v0.1.0 sketch from the
+        # still-pending final freeze; it must not keep claiming the
+        # sketch itself is unfrozen/unchecked or listing superseded
+        # spellings (`app`, undecided delimiter) as current surface.
+        design = DESIGN_PATH.read_text(encoding="utf-8")
+        self.assertIn("docs/GRAMMAR.md", design)
+        self.assertIn("sketch* is frozen at v0.1.0", design)
+        self.assertIn("the roadmap item is checked", design)
+        self.assertNotIn("is still unchecked", design)
+        self.assertNotIn("(not-yet-frozen) grammar sketch", design)
+        self.assertNotIn("delimiter to be decided", design)
+        self.assertNotIn("`fn`, `state`, `app`, `style`", design)
 
     def test_roadmap_item_checked(self) -> None:
         roadmap = ROADMAP_PATH.read_text(encoding="utf-8")
