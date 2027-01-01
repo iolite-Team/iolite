@@ -53,6 +53,8 @@ pub struct Parser<'a> {
     lines: Vec<Line<'a>>,
     idx: usize,
     diags: Diagnostics,
+    /// Nesting depth inside `#for` directive bodies (W7).
+    for_depth: usize,
 }
 
 impl<'a> Parser<'a> {
@@ -64,6 +66,7 @@ impl<'a> Parser<'a> {
             lines,
             idx: 0,
             diags: Diagnostics::new(),
+            for_depth: 0,
         }
     }
 
@@ -115,7 +118,7 @@ impl<'a> Parser<'a> {
         }
 
         // ---- Markup (§5) until a column-0 facet opener ----
-        let nodes = self.parse_sequence(0);
+        let nodes = self.parse_sequence(0, false);
         let markup = if nodes.is_empty() {
             None
         } else {
@@ -800,7 +803,7 @@ impl<'a> Parser<'a> {
     // Markup blocks (§5.1)
     // ------------------------------------------------------------------
 
-    fn parse_sequence(&mut self, indent: usize) -> Vec<MarkupNode> {
+    fn parse_sequence(&mut self, indent: usize, direct_for_body: bool) -> Vec<MarkupNode> {
         let mut nodes = Vec::new();
         loop {
             self.skip_markup_trivia();
@@ -843,18 +846,18 @@ impl<'a> Parser<'a> {
                 );
             }
 
-            let node = self.parse_node_line(line);
+            let node = self.parse_node_line(line, direct_for_body);
             nodes.push(node);
         }
         nodes
     }
 
-    fn parse_node_line(&mut self, line: Line<'a>) -> MarkupNode {
+    fn parse_node_line(&mut self, line: Line<'a>, direct_for_body_child: bool) -> MarkupNode {
         let content = line.content();
         let first = content.chars().next().unwrap_or(' ');
         match first {
             '#' => self.parse_directive(line),
-            '<' => self.parse_element(line),
+            '<' => self.parse_element(line, direct_for_body_child),
             '{' => self.parse_text_line(line),
             _ => self.parse_text_line(line),
         }
@@ -978,7 +981,7 @@ impl<'a> Parser<'a> {
     // Elements / attributes (§5.2, §5.3, §6)
     // ------------------------------------------------------------------
 
-    fn parse_element(&mut self, line: Line<'a>) -> MarkupNode {
+    fn parse_element(&mut self, line: Line<'a>, direct_for_body_child: bool) -> MarkupNode {
         let lt_local = line.indent_bytes; // content starts with '<'
         let content = line.content();
 
@@ -1075,6 +1078,9 @@ impl<'a> Parser<'a> {
             }
         }
 
+        // W3/W7 attribute constraints (key/ref/slot rules).
+        self.validate_element_attributes(&name, &attributes, direct_for_body_child);
+
         // Inline content after `>`.
         let mut inline = Vec::new();
         let mut inline_end = gt_local;
@@ -1112,7 +1118,7 @@ impl<'a> Parser<'a> {
         if let Some(next) = self.peek_significant() {
             if next.indent > head_indent {
                 has_block = true;
-                children = self.parse_sequence(next.indent);
+                children = self.parse_sequence(next.indent, false);
             }
         }
 
@@ -1352,6 +1358,108 @@ impl<'a> Parser<'a> {
         attrs
     }
 
+    /// W3/W7 attribute well-formedness checks (GRAMMAR.md §10).
+    fn validate_element_attributes(
+        &mut self,
+        tag: &TagName,
+        attrs: &[Attribute],
+        direct_for_body_child: bool,
+    ) {
+        let is_slot_el = matches!(tag, TagName::Slot);
+        let in_for = self.for_depth > 0;
+        for attr in attrs {
+            if let Attribute::Regular { name, value, span } = attr {
+                match name.name.as_str() {
+                    "key" => {
+                        if !direct_for_body_child {
+                            self.diags.error(
+                                name.span,
+                                "`key={...}` is only allowed on a direct child of a `#for` body (W7)",
+                            );
+                        }
+                        match value {
+                            Some(AttributeValue::Expr(_)) => {}
+                            Some(AttributeValue::String { span: vspan, .. }) => {
+                                self.diags.error(
+                                    *vspan,
+                                    "`key` must be a `{...}` expression (W7)",
+                                );
+                            }
+                            None => {
+                                self.diags.error(
+                                    *span,
+                                    "`key` must have a `{...}` expression value (W7)",
+                                );
+                            }
+                        }
+                    }
+                    "ref" => {
+                        if in_for {
+                            self.diags.error(
+                                name.span,
+                                "scalar `ref={...}` is not allowed inside a `#for` body (W7)",
+                            );
+                        }
+                    }
+                    "slot" => {
+                        if is_slot_el {
+                            self.diags.error(
+                                name.span,
+                                "`slot` attribute is not valid on a `<slot>` element; use `name=\"...\"` for a named slot outlet (W3)",
+                            );
+                        } else {
+                            match value {
+                                Some(AttributeValue::String { value: sv, span: vspan }) => {
+                                    if sv.is_empty() {
+                                        self.diags.error(
+                                            *vspan,
+                                            "`slot` assignment must be a non-empty static string (W3)",
+                                        );
+                                    }
+                                }
+                                Some(AttributeValue::Expr(_)) => {
+                                    self.diags.error(
+                                        name.span,
+                                        "`slot` assignment must be a static string, not an expression (W3)",
+                                    );
+                                }
+                                None => {
+                                    self.diags.error(
+                                        *span,
+                                        "`slot` assignment must have a static string value (W3)",
+                                    );
+                                }
+                            }
+                        }
+                    }
+                    "name" if is_slot_el => match value {
+                        Some(AttributeValue::String { value: sv, span: vspan }) => {
+                            if sv.is_empty() {
+                                self.diags.error(
+                                    *vspan,
+                                    "slot `name` must be a non-empty static string (W3)",
+                                );
+                            }
+                        }
+                        Some(AttributeValue::Expr(_)) => {
+                            self.diags.error(
+                                name.span,
+                                "slot `name` on `<slot>` must be a static string, not an expression (W3)",
+                            );
+                        }
+                        None => {
+                            self.diags.error(
+                                *span,
+                                "slot `name` on `<slot>` must have a static string value (W3)",
+                            );
+                        }
+                    },
+                    _ => {}
+                }
+            }
+        }
+    }
+
     // ------------------------------------------------------------------
     // Directives (§5.5)
     // ------------------------------------------------------------------
@@ -1380,7 +1488,7 @@ impl<'a> Parser<'a> {
                         .error(name_span, "`#if` requires a condition expression");
                 }
                 self.idx += 1;
-                let then_block = self.parse_required_block(head_indent, "#if");
+                let then_block = self.parse_required_block(head_indent, "#if", false);
                 let mut else_block = None;
                 let mut else_span = None;
 
@@ -1398,7 +1506,7 @@ impl<'a> Parser<'a> {
                         ));
                         self.validate_else_line(else_line);
                         self.idx += 1;
-                        else_block = Some(self.parse_required_block(head_indent, "#else"));
+                        else_block = Some(self.parse_required_block(head_indent, "#else", false));
                     }
                 }
 
@@ -1418,7 +1526,9 @@ impl<'a> Parser<'a> {
             "for" => {
                 let (item, index, iterable) = self.parse_for_bindings(line, i);
                 self.idx += 1;
-                let body = self.parse_required_block(head_indent, "#for");
+                self.for_depth += 1;
+                let body = self.parse_required_block(head_indent, "#for", true);
+                self.for_depth -= 1;
                 let end = body.last().map(|n| n.span().end).unwrap_or(name_span.end);
                 MarkupNode::For(ForDirective {
                     item,
@@ -1542,7 +1652,12 @@ impl<'a> Parser<'a> {
     }
 
     /// Parse a required non-empty child block for `#if`/`#for` (W2).
-    fn parse_required_block(&mut self, head_indent: usize, directive: &str) -> Vec<MarkupNode> {
+    fn parse_required_block(
+        &mut self,
+        head_indent: usize,
+        directive: &str,
+        direct_for_body: bool,
+    ) -> Vec<MarkupNode> {
         let block_indent = match self.peek_significant() {
             Some(next) if next.indent > head_indent => next.indent,
             Some(next) => {
@@ -1561,7 +1676,7 @@ impl<'a> Parser<'a> {
                 return Vec::new();
             }
         };
-        self.parse_sequence(block_indent)
+        self.parse_sequence(block_indent, direct_for_body)
     }
 
     /// Parse a raw escape block body (`#html`/`#css`/`#js` block form).
@@ -2323,7 +2438,7 @@ mod tests {
 
     #[test]
     fn spread_attribute_parsed() {
-        let m = parse_ok("<Comp {...props} key={k}>\n");
+        let m = parse_ok("<Comp {...props} label={k}>\n");
         let el = match &m.nodes()[0] {
             MarkupNode::Element(e) => e,
             _ => panic!(),
@@ -3250,7 +3365,7 @@ import { theme } from \"./theme.iol#css\"\n\
 
     #[test]
     fn section_5_html_and_component_elements() {
-        let src = "<div id=\"a\">\n<Comp key={k}>\n  <span>x\n";
+        let src = "<div id=\"a\">\n<Comp title={k}>\n  <span>x\n";
         let m = parse_ok(src);
         assert_eq!(m.nodes().len(), 2);
         match &m.nodes()[0] {
@@ -3345,7 +3460,7 @@ import { theme } from \"./theme.iol#css\"\n\
         // `slot="name"` is assigned to a named slot; `<slot>` and
         // `<slot name="...">` are outlets whose inline content is fallback.
         let src = "<Layout>\n  <slot>Fallback\n  <slot name=\"header\">Head\n\
-                   <TodoItem key={item.id} item={item}>\n  <span slot=\"label\">{item.text}\n";
+                   <TodoItem item={item}>\n  <span slot=\"label\">{item.text}\n";
         let m = parse_ok(src);
         assert_eq!(m.nodes().len(), 2);
         match &m.nodes()[0] {

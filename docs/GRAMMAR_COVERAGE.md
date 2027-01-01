@@ -102,8 +102,8 @@ diagnostics each invalid fixture must report, and
 | --- | --- | --- |
 | Capitalised tag names (component usages), `<slot>` | Covered | Tag name classification. |
 | `slot="name"` and `<slot name="header">` | Covered | Syntax only. |
+| Invalid `slot=` assignment / `<slot>` `name` combinations (W3) | Rejected | `slot=` must be a static string; `<slot name>` must be a static string; `slot` on `<slot>` is rejected. |
 | W4: a capitalised tag must resolve to an imported binding or the module's own public name | Deferred | |
-| W3: `slot`/`name` on `<slot>`, `slot=` assignment | Deferred | |
 
 ## §7 / §8 Style and script facets
 
@@ -120,13 +120,13 @@ Enforced by the lexer/parser today (parse-time errors):
 W1 (empty module, `props` outside a markup module), W2 (inline content plus
 block, void element with content, non-empty `#if`/`#for`/`#else` blocks,
 `#html` without a block, `#else` pairing), W3 (duplicate attribute,
-duplicate prop name), and the lexical rejections above.
+duplicate prop name, `slot`/`name` on `<slot>` and `slot=` assignment must
+be static strings), W7 (`key={…}` only on direct `#for` body children;
+scalar `ref={…}` inside a `#for` body), and the lexical rejections above.
 
 Deferred (must become diagnostics in a later pass):
 
 W4 (component resolution), W5 (`state`/`derived`/`ref`/`effect` forms,
 `import` inside the script facet, built-in name redeclaration, top-level
-`await`, dynamic `import()`, `import.meta`, JSX, TypeScript), W6 (prop
-defaults may reference only earlier props), W7 (`key={…}` only on direct
-`#for` body children; scalar `ref={…}` inside a `#for` body), and the
-slot assignment rules.
+`await`, dynamic `import()`, `import.meta`, JSX, TypeScript), and W6 (prop
+defaults may reference only earlier props).
