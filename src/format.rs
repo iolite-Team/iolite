@@ -280,7 +280,7 @@ fn format_raw_escape(block: &crate::ast::RawEscapeBlock, level: usize, out: &mut
     out.push_str(block.target.as_str());
     out.push('\n');
     if !block.content.is_empty() {
-        for line in block.content.split('\n') {
+        for line in normalize_line_endings(&block.content).split('\n') {
             if line.is_empty() {
                 out.push('\n');
             } else {
@@ -294,14 +294,21 @@ fn format_raw_escape(block: &crate::ast::RawEscapeBlock, level: usize, out: &mut
 
 fn format_style(style: &StyleFacet, out: &mut String) {
     out.push_str("<style>\n");
-    out.push_str(&style.content);
+    out.push_str(&normalize_line_endings(&style.content));
     out.push_str("</style>\n");
 }
 
 fn format_script(script: &ScriptFacet, out: &mut String) {
     out.push_str("<script>\n");
-    out.push_str(&script.content);
+    out.push_str(&normalize_line_endings(&script.content));
     out.push_str("</script>\n");
+}
+
+/// Normalize CRLF (and lone CR) line endings to LF so canonical output uses
+/// LF everywhere, including inside raw `<style>`/`<script>` facet content
+/// which is sliced verbatim from the source.
+fn normalize_line_endings(s: &str) -> String {
+    s.replace("\r\n", "\n").replace('\r', "\n")
 }
 
 /// Encode a string value as a double-quoted JS-style string literal.
@@ -468,5 +475,177 @@ mod tests {
         assert_eq!(formatted, src);
         assert_idempotent(src);
         assert_round_trip_ast(src);
+    }
+
+    // ---------------------------------------------------------------------------
+    // Issue #125: formatter edge cases
+    // ---------------------------------------------------------------------------
+
+    #[test]
+    fn formats_comments_as_trivia() {
+        // `//` whole-line comments are trivia (never emitted): they may appear
+        // in the prologue, between constructs, and inside markup. `//` inside
+        // markup text is literal and is preserved.
+        let src = r#"// top of file
+import "./x.iol"
+// between import and props
+props title = "hi"
+// between props and markup
+<h1>{title}
+// literal // in text is kept, not a comment
+<p>{title} // not a comment
+// between siblings
+<p>bye
+// before style
+
+<style>
+  .a { color: red; }
+</style>
+// between style and script
+
+<script>
+  let x = 1
+</script>
+"#;
+        assert_example("comments as trivia", src);
+    }
+
+    #[test]
+    fn formats_comment_in_directive_expression() {
+        // A trailing `//` comment on a directive line stays part of the raw
+        // expression text (host JS comment) and round-trips unchanged.
+        let src = r#"#if show // enabled
+  <p>yes
+#else // fallback
+  <p>no
+"#;
+        assert_example("comment in directive expression", src);
+    }
+
+    #[test]
+    fn formats_deep_nested_indentation() {
+        // Arbitrary nesting depth, dedent back to an ancestor level, and
+        // siblings at the same level all round-trip with two-space indent.
+        let src = r#"<div>
+  <section>
+    <article>
+      <p>deep
+      <span>deeper
+  <p>sibling
+<p>top
+"#;
+        assert_example("deep nested indentation", src);
+    }
+
+    #[test]
+    fn formats_nested_expressions() {
+        // Nested `{}`, `[]`, `()`, arrow functions, increments, and template
+        // literals inside interpolations and attribute expressions pass
+        // through verbatim (brace matching honours strings/comments).
+        let src = r#"<button onclick={() => count++}>+1
+<button onclick={() => count = 0}>Reset
+<div x={a[b[c]] + foo(bar(baz))}>x
+<p>{`${a} ${b}`}
+<p>{"{"}
+"#;
+        assert_example("nested expressions", src);
+    }
+
+    #[test]
+    fn formats_strings_normalized_to_double_quotes() {
+        // Single-quoted strings in props defaults, attribute values and import
+        // specifiers are re-emitted as double-quoted literals; escapes survive.
+        let src = r#"props name = 'quoted'
+<input value="x">
+import './util.iol'
+props label = "he said \"hi\""
+<p>{name}
+"#;
+        assert_example("strings normalized", src);
+    }
+
+    #[test]
+    fn formats_props_mixed_required_and_defaults() {
+        // Required props mixed with defaults, including array/object defaults
+        // containing commas at nested bracket depth.
+        let src = r#"props title, count = 0, label = "hi", items = [1, 2], coords = {x: 1, y: 2}
+<h1>{title}
+<p>{count}
+"#;
+        assert_example("props mixed required and defaults", src);
+    }
+
+    #[test]
+    fn formats_nested_directives() {
+        // `#if`/`#else` nested inside `#for`, plus inline `#html`; directive
+        // blocks are required and non-empty.
+        let src = r#"#for item, idx in items
+  #if item.show
+    <li key={item.id}>{idx}: {item.text}
+  #else
+    <li>{item.fallback}
+#if ready
+  <p>ready
+#else
+  <p>pending
+#html rawHtml
+"#;
+        assert_example("nested directives", src);
+    }
+
+    #[test]
+    fn formats_raw_escape_blocks() {
+        // Raw `#html`/`#css`/`#js` escape blocks: content is verbatim,
+        // re-indented to the block body level, blank lines preserved.
+        let src = r#"#html
+  <div>
+    <span>x</span>
+  </div>
+#css
+  .a { color: red; }
+#js
+  console.log(1);
+<p>after
+"#;
+        assert_example("raw escape blocks", src);
+    }
+
+    #[test]
+    fn formats_raw_facet_boundaries() {
+        // Raw `<style>`/`<script>` facet contents are emitted verbatim,
+        // including interior blank lines and indentation.
+        let src = r#"<p>hi
+
+<style>
+  .a { color: red; }
+
+  .b { color: blue; }
+</style>
+
+<script>
+  let count = state(0)
+  effect(() => { document.title = count })
+</script>
+"#;
+        assert_example("raw facet boundaries", src);
+    }
+
+    #[test]
+    fn normalizes_crlf_to_lf() {
+        // CRLF line endings are accepted and normalized to LF in output,
+        // including inside raw `<style>`/`<script>` facet content.
+        let src = "<p>hi\r\n<style>\r\n.a {}\r\n</style>\r\n<script>\r\nlet x = 1\r\n</script>\r\n";
+        let formatted = fmt(src);
+        assert!(!formatted.contains('\r'), "output must not contain CR:\n{formatted:?}");
+        assert_example("crlf normalization", src);
+    }
+
+    #[test]
+    fn formats_without_trailing_newline() {
+        // A source without a final newline is formatted and gets one.
+        let src = "<p>hi";
+        let formatted = fmt(src);
+        assert_eq!(formatted, "<p>hi\n", "formatter adds a trailing newline");
+        assert_example("no trailing newline", src);
     }
 }
