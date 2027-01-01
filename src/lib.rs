@@ -28,7 +28,7 @@ pub use ast::{
     Prop, PropsDecl, RawEscapeBlock, RawEscapeTarget, ScriptFacet, StyleFacet, TagName, TextChunk,
     TextNode,
 };
-pub use diagnostic::{Diagnostic, Diagnostics, Severity};
+pub use diagnostic::{Code, Diagnostic, DiagnosticReport, Diagnostics, Severity};
 pub use format::{format_module, format_source};
 pub use parser::Parser;
 pub use span::{Position, Span};

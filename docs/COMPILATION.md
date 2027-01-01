@@ -140,3 +140,61 @@ source) plus two JSON debug artifacts next to the source:
 
 Without `--debug`, no debug artifacts are written and the normal build
 outputs are byte-identical to a non-debug build.
+
+## Machine-readable diagnostics (`check --format json`)
+
+`iolite check --format json <file.iol>` emits a single JSON document on
+stdout with a stable, machine-readable shape. This contract is frozen for
+v0.1.0: diagnostic codes and the JSON field names will not change in a
+breaking way without a new grammar version.
+
+### JSON shape
+
+```json
+{
+  "ok": true,
+  "diagnostics": [],
+  "summary": { "errors": 0, "warnings": 0 }
+}
+```
+
+- `ok`: `false` when any error diagnostic was produced, otherwise `true`.
+- `diagnostics`: one entry per lexer/parser diagnostic, in source order.
+- `summary.errors` / `summary.warnings`: counts by severity.
+
+Each diagnostic entry:
+
+```json
+{
+  "code": "lexer.unterminated-string",
+  "severity": "error",
+  "message": "unterminated string literal: missing closing \"",
+  "span": {
+    "start": { "line": 1, "column": 11, "offset": 10 },
+    "end":   { "line": 1, "column": 24, "offset": 23 }
+  }
+}
+```
+
+- `code`: stable diagnostic code namespaced by origin
+  (`lexer.*` / `parser.*`). The code's spelling and meaning are stable even
+  if the human-readable `message` is reworded — match on `code`, not on
+  message text.
+- `severity`: `"error"` or `"warning"`.
+- `message`: human-readable diagnostic text.
+- `span.start` / `span.end`: source positions. `line` and `column` are
+  1-based; `offset` is the 0-based byte offset into the (BOM-stripped)
+  source, so spans always slice back into the input.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | `check`/`parse` succeeded: no error diagnostics. |
+| 1 | One or more error diagnostics (or the source file could not be read). |
+| 2 | Usage error (missing file argument, bad `--format` value, etc.). |
+
+The default human-readable output of `iolite check <file.iol>` (without
+`--format json`) is unchanged: located diagnostics are printed to stderr and
+the command exits 1 on any error.
+
