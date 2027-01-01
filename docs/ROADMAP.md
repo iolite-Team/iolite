@@ -22,7 +22,7 @@
 
 ## Phase 2 — Transpiler MVP
 
-- [ ] `.iol` → HTML + CSS + JS for structure, style, state, handlers
+- [x] `.iol` → HTML + CSS + JS for structure, style, state, handlers
 - [ ] Raw HTML/CSS/JS escape blocks
 - [ ] Benchmark programs (counter, todo, form) with token counts
       published against hand-written HTML + CSS + JS equivalents
