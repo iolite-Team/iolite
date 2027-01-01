@@ -3241,7 +3241,7 @@ import { theme } from \"./theme.iol#css\"\n\
         // §4 / §13: a bare `props` line is a parse error — omit it instead.
         let errs = parse_err("props\n<p>x\n");
         assert!(
-            errs.iter().any(|d| d.message.contains("prop name")),
+            errs.iter().any(|d| d.message.contains("a bare `props` declaration is not allowed")),
             "bare `props` must be rejected, got: {errs:?}"
         );
     }
