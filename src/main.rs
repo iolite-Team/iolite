@@ -21,11 +21,19 @@ fn main() {
             eprintln!("usage: iolite {cmd} <file.iol>");
             process::exit(2);
         }
+        [_, cmd, file] if cmd == "compile" => {
+            run_compile(file);
+        }
+        [_, cmd] if cmd == "compile" => {
+            eprintln!("usage: iolite compile <file.iol>");
+            process::exit(2);
+        }
         [_, file] => {
             run_transpile(file);
         }
         _ => {
             eprintln!("usage: iolite <source.iol>");
+            eprintln!("       iolite compile <file.iol>");
             eprintln!("       iolite parse <file.iol>");
             eprintln!("       iolite check <file.iol>");
             process::exit(2);
@@ -64,6 +72,35 @@ fn format_diagnostic(file: &str, diagnostic: &Diagnostic) -> String {
         diagnostic.span.start.column,
         diagnostic.message
     )
+}
+
+fn run_compile(file: &str) {
+    let source = match fs::read_to_string(file) {
+        Ok(source) => source,
+        Err(error) => {
+            eprintln!("error: cannot read {file}: {error}");
+            process::exit(1);
+        }
+    };
+
+    let output = transpile(&source);
+    let path = std::path::Path::new(file);
+    let html_path = path.with_extension("html");
+    let css_path = path.with_extension("css");
+    let js_path = path.with_extension("js");
+
+    if let Err(error) = fs::write(&html_path, &output.html) {
+        eprintln!("error: cannot write {}: {error}", html_path.display());
+        process::exit(1);
+    }
+    if let Err(error) = fs::write(&css_path, &output.css) {
+        eprintln!("error: cannot write {}: {error}", css_path.display());
+        process::exit(1);
+    }
+    if let Err(error) = fs::write(&js_path, &output.js) {
+        eprintln!("error: cannot write {}: {error}", js_path.display());
+        process::exit(1);
+    }
 }
 
 fn run_transpile(file: &str) {
