@@ -581,7 +581,7 @@ props name = 'quoted', label = "he said \"hi\""
         // blocks are required and non-empty.
         let src = r#"#for item, idx in items
   #if item.show
-    <li key={item.id}>{idx}: {item.text}
+    <li>{idx}: {item.text}
   #else
     <li>{item.fallback}
 #if ready

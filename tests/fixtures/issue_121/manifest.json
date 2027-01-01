@@ -131,5 +131,47 @@
       "column": 11,
       "message": "unterminated template literal: missing closing backtick"
     }
+  ],
+  "key-outside-for.iol": [
+    {
+      "line": 1,
+      "column": 6,
+      "message": "`key={...}` is only allowed on a direct child of a `#for` body"
+    }
+  ],
+  "key-nested-in-for.iol": [
+    {
+      "line": 3,
+      "column": 11,
+      "message": "`key={...}` is only allowed on a direct child of a `#for` body"
+    }
+  ],
+  "ref-inside-for.iol": [
+    {
+      "line": 2,
+      "column": 10,
+      "message": "scalar `ref={...}` is not allowed inside a `#for` body"
+    }
+  ],
+  "slot-assignment-expr.iol": [
+    {
+      "line": 1,
+      "column": 6,
+      "message": "`slot` assignment must be a static string"
+    }
+  ],
+  "slot-name-expr.iol": [
+    {
+      "line": 1,
+      "column": 7,
+      "message": "slot `name` on `<slot>` must be a static string"
+    }
+  ],
+  "slot-on-slot-element.iol": [
+    {
+      "line": 1,
+      "column": 7,
+      "message": "`slot` attribute is not valid on a `<slot>` element"
+    }
   ]
 }

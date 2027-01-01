@@ -129,7 +129,7 @@ PROPS = r"""props title, count = 0, label = "hi", items = [1, 2], coords = {x: 1
 # Directives: #if/#else nested in #for, inline #html.
 DIRECTIVES = r"""#for item, idx in items
   #if item.show
-    <li key={item.id}>{idx}: {item.text}
+    <li>{idx}: {item.text}
   #else
     <li>{item.fallback}
 #if ready
