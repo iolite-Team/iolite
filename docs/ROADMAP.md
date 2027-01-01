@@ -24,7 +24,7 @@
 
 - [x] `.iol` → HTML + CSS + JS for structure, style, state, handlers
 - [ ] Raw HTML/CSS/JS escape blocks
-- [ ] Benchmark programs (counter, todo, form) with token counts
+- [x] Benchmark programs (counter, todo, form) with token counts
       published against hand-written HTML + CSS + JS equivalents
 
 ## Phase 3 — Agent tooling
