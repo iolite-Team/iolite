@@ -219,6 +219,30 @@ class TokenCountsTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_check_mode_fails_on_drift(self) -> None:
+        """--check must exit non-zero when TOKENS.md no longer matches the fixtures."""
+        original_text = TOKENS_PATH.read_text(encoding="utf-8")
+        original_bytes = TOKENS_PATH.read_bytes()
+        stale = original_text.replace("| fetch | 51 | 102 | +51 |", "| fetch | 51 | 102 | +99 |")
+        self.assertNotEqual(
+            stale, original_text, "tamper placeholder must actually change TOKENS.md"
+        )
+        try:
+            TOKENS_PATH.write_text(stale, encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, str(SCRIPT), "--check"],
+                cwd=REPO_ROOT,
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(
+                result.returncode,
+                0,
+                f"--check should fail on stale TOKENS.md:\n{result.stdout}\n{result.stderr}",
+            )
+        finally:
+            TOKENS_PATH.write_bytes(original_bytes)
+
 
 if __name__ == "__main__":
     unittest.main()
