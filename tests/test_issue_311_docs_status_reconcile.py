@@ -91,7 +91,7 @@ def test_roadmap_checkboxes_match_shipped_behavior() -> None:
         r"^- \[x\] Raw HTML/CSS/JS escape blocks\b", roadmap, re.MULTILINE
     ), "raw escape blocks should be marked shipped"
     assert re.search(
-        r"^- \[x\] Benchmark programs \(counter, todo, form\) with token counts",
+        r"^- \[x\] Benchmark programs \(counter, todo, form, fetch-and-list\) with token counts",
         roadmap,
         re.MULTILINE,
     ), "benchmarks should remain marked shipped"

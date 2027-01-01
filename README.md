@@ -96,8 +96,8 @@ iolite fmt --check examples/counter/counter.iol
 iolite fmt --diff examples/counter/counter.iol
 ```
 
-Example sources live in [`examples/`](examples/) (`counter`, `todo`, `form`);
-token-count notes are in [`examples/TOKENS.md`](examples/TOKENS.md).
+Example sources live in [`examples/`](examples/) (`counter`, `todo`, `form`,
+`fetch`); token-count notes are in [`examples/TOKENS.md`](examples/TOKENS.md).
 
 ## For agents
 
@@ -142,7 +142,8 @@ LICENSE            MIT
 Cargo.toml         Rust crate manifest (compiler core + CLI)
 src/               compiler core and CLI (lexer, parser, formatter, transpiler)
 tests/             Rust and Python tests
-examples/          benchmark programs (counter, todo, form) + token counts
+examples/          benchmark programs (counter, todo, form, fetch-and-list)
+                     + token counts
 editors/           TextMate grammar, VS Code language manifest, and .iol fixtures
 docs/              grammar, spec, roadmap, and design/compilation notes
 harness/           Prototype 2 runtime helper layer (JS/TS) and its tests
