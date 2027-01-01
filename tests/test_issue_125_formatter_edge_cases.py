@@ -113,10 +113,10 @@ NESTED_EXPRESSIONS = r"""<button onclick={() => count++}>+1
 """
 
 # Strings: single-quoted normalized to double-quoted; escapes survive.
-STRINGS = r"""props name = 'quoted'
+# Canonical module order: imports → props → markup (one `props` decl).
+STRINGS = r"""import './util.iol'
+props name = 'quoted', label = "he said \"hi\""
 <input value="x">
-import './util.iol'
-props label = "he said \"hi\""
 <p>{name}
 """
 

@@ -555,10 +555,10 @@ props title = "hi"
     fn formats_strings_normalized_to_double_quotes() {
         // Single-quoted strings in props defaults, attribute values and import
         // specifiers are re-emitted as double-quoted literals; escapes survive.
-        let src = r#"props name = 'quoted'
+        // Canonical module order: imports → props → markup (one `props` decl).
+        let src = r#"import './util.iol'
+props name = 'quoted', label = "he said \"hi\""
 <input value="x">
-import './util.iol'
-props label = "he said \"hi\""
 <p>{name}
 "#;
         assert_example("strings normalized", src);
