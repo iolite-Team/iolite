@@ -96,6 +96,14 @@ iolite fmt --check examples/counter/counter.iol
 iolite fmt --diff examples/counter/counter.iol
 ```
 
+Exit codes (machine-readable for CI):
+
+- `0` — success
+- `1` — diagnostic or IO error; the diagnostic is written to stderr in the
+  `check` contract (`<file>:<line>:<col>: <level>: <message>` for parse
+  failures, `error: cannot read <file>: <error>` for unreadable files)
+- `2` — usage error
+
 Example sources live in [`examples/`](examples/) (`counter`, `todo`, `form`);
 token-count notes are in [`examples/TOKENS.md`](examples/TOKENS.md).
 

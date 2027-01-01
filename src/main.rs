@@ -9,7 +9,8 @@
 //! (`<stem>.ast.json`, `<stem>.map.json`) next to the source.
 //! `fmt --check` reports drift without rewriting (exit 1 when the file
 //! is not canonical, exit 0 otherwise) and `fmt --diff` prints a unified diff
-//! of the changes. Exit codes are machine-readable for CI. No external
+//! of the changes. Exit codes are machine-readable for CI: 0 success, 1
+//! diagnostic or IO error (reported on stderr), 2 usage error. No external
 //! dependencies: the core and CLI are pure std.
 
 use std::env;
