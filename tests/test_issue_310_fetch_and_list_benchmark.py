@@ -85,6 +85,36 @@ def test_fetch_compiles_with_iolite_build(tmp_path: Path) -> None:
     assert "fetch(" in js and "state([])" in js
 
 
+def test_generated_outputs_match_iolite_build(tmp_path: Path) -> None:
+    # Committed generated outputs must match what `iolite build` produces for
+    # the committed source, so the published benchmark output stays in sync.
+    for ext in ("html", "css", "js"):
+        committed = FETCH / f"fetch.{ext}"
+        assert committed.is_file(), (
+            f"missing generated output {committed.relative_to(REPO_ROOT)}; "
+            f"run: iolite build examples/fetch/fetch.iol"
+        )
+
+    work = tmp_path / "fetch"
+    work.mkdir()
+    shutil.copy(FETCH / "fetch.iol", work / "fetch.iol")
+
+    result = run(iolite_cmd("build", str(work / "fetch.iol")))
+    assert result.returncode == 0, (
+        f"iolite build failed (rc={result.returncode})\n"
+        f"stdout:\n{result.stdout}\n"
+        f"stderr:\n{result.stderr}"
+    )
+
+    for ext in ("html", "css", "js"):
+        built = (work / f"fetch.{ext}").read_text(encoding="utf-8")
+        committed = (FETCH / f"fetch.{ext}").read_text(encoding="utf-8")
+        assert committed == built, (
+            f"examples/fetch/fetch.{ext} is stale; regenerate with "
+            f"`iolite build examples/fetch/fetch.iol`"
+        )
+
+
 def test_hand_written_html_css_js_comparison_exists() -> None:
     hand = FETCH / "index.html"
     assert hand.is_file(), "missing hand-written comparison examples/fetch/index.html"
