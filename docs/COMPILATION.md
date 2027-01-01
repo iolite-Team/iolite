@@ -1,17 +1,24 @@
 # Iolite — Compilation output mapping (`.iol` → HTML + CSS + JS)
 
-This document defines the **compilation output mapping** for a `.iol` source
-file. A single `.iol` file is transpiled into three outputs: **HTML**, **CSS**,
-and **JavaScript**. The mapping is determined by source concern.
+This document defines the **file mapping** for a `.iol` source file. A single
+`.iol` file maps to three web outputs: **HTML**, **CSS**, and **JavaScript**.
+The mapping is determined by source concern.
+
+This mapping specifies that:
+
+- `.iol` structure maps to HTML output.
+- `.iol` style maps to CSS output.
+- `.iol` state maps to JavaScript output.
+- `.iol` handlers map to JavaScript output.
 
 ## Output mapping
 
-| `.iol` concern | Compiles to | Notes |
+| `.iol` concern | Maps to (compiles to) | Notes |
 | --- | --- | --- |
-| Structure (markup/content) | HTML | Elements, text, attributes, and structural directives render as HTML. |
-| Style | CSS | The `<style>` facet body is emitted as CSS. |
-| State | JavaScript | Script-facet state declarations (for example `state(...)`) are emitted in JavaScript output. |
-| Handlers | JavaScript | Markup event-handler attributes (for example `onclick={...}`) compile to JavaScript event bindings; handler code is not emitted as HTML attributes. |
+| Structure (markup/content) | HTML output | Elements, text, attributes, and structural directives render as HTML. |
+| Style | CSS output | The `<style>` facet body is emitted as CSS. |
+| State | JavaScript output | Script-facet state declarations (for example `state(...)`) are emitted in JavaScript output. |
+| Handlers | JavaScript output | Markup event-handler attributes (for example `onclick={...}`) compile to JavaScript event bindings; handler code is not emitted as HTML attributes. |
 
 ## Structure → HTML
 
