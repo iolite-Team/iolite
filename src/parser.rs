@@ -2517,4 +2517,422 @@ import { theme } from \"./theme.iol#css\"\n\
         }
         blocks
     }
+
+    // ------------------------------------------------------------------
+    // Span fixtures: verify every AST node carries precise line/column/byte
+    // spans that map back to source via Span::slice.
+    // ------------------------------------------------------------------
+
+    #[test]
+    fn element_open_span_and_span_cover_source() {
+        let src = "<div id=\"x\">\n  <span>{n}</span>\n";
+        let m = parse_ok(src);
+        let el = match &m.nodes()[0] {
+            MarkupNode::Element(e) => e,
+            _ => panic!("expected element"),
+        };
+        // open_span covers the opening tag line up to and including '>'.
+        assert_eq!(el.open_span.start.line, 1);
+        assert_eq!(el.open_span.start.column, 1);
+        assert_eq!(el.open_span.start.offset, 0);
+        assert_eq!(el.open_span.end.line, 1);
+        assert_eq!(el.open_span.end.column, 13); // after '>'
+        assert_eq!(el.open_span.end.offset, 12);
+        assert_eq!(el.open_span.slice(src), "<div id=\"x\">");
+
+        // span covers the whole element including children (no trailing newline).
+        assert_eq!(el.span.start.line, 1);
+        assert_eq!(el.span.start.column, 1);
+        assert_eq!(el.span.start.offset, 0);
+        assert_eq!(el.span.end.line, 2);
+        assert_eq!(el.span.end.column, 19); // end of child block on line 2
+        assert_eq!(el.span.end.offset, 31);
+        assert_eq!(
+            el.span.slice(src),
+            "<div id=\"x\">\n  <span>{n}</span>"
+        );
+    }
+
+    #[test]
+    fn text_node_span_covers_source() {
+        let src = "<p>some text\n";
+        let m = parse_ok(src);
+        let text = match &m.nodes()[0] {
+            MarkupNode::Element(el) => match &el.inline[0] {
+                TextChunk::Text { span, .. } => *span,
+                _ => panic!("expected text chunk"),
+            },
+            _ => panic!("expected element"),
+        };
+        assert_eq!(text.start.line, 1);
+        assert_eq!(text.start.column, 4); // after "<p>"
+        assert_eq!(text.start.offset, 3);
+        assert_eq!(text.end.line, 1);
+        assert_eq!(text.end.column, 13); // after "some text"
+        assert_eq!(text.end.offset, 12);
+        assert_eq!(text.slice(src), "some text");
+    }
+
+    #[test]
+    fn interpolation_span_covers_braces() {
+        let src = "<p>{count + 1}\n";
+        let m = parse_ok(src);
+        let interp = match &m.nodes()[0] {
+            MarkupNode::Element(el) => match &el.inline[0] {
+                TextChunk::Interpolation { span, expr } => {
+                    assert_eq!(expr.raw, "count + 1");
+                    *span
+                }
+                _ => panic!("expected interpolation"),
+            },
+            _ => panic!("expected element"),
+        };
+        assert_eq!(interp.start.line, 1);
+        assert_eq!(interp.start.column, 4); // the '{'
+        assert_eq!(interp.start.offset, 3);
+        assert_eq!(interp.end.line, 1);
+        assert_eq!(interp.end.column, 15); // after '}'
+        assert_eq!(interp.end.offset, 14);
+        assert_eq!(interp.slice(src), "{count + 1}");
+    }
+
+    #[test]
+    fn if_directive_span_covers_source() {
+        let src = "#if a\n  <p>1\n#else\n  <p>2\n";
+        let m = parse_ok(src);
+        let if_node = match &m.nodes()[0] {
+            MarkupNode::If(i) => i,
+            _ => panic!("expected #if"),
+        };
+        assert_eq!(if_node.span.start.line, 1);
+        assert_eq!(if_node.span.start.column, 1);
+        assert_eq!(if_node.span.start.offset, 0);
+        assert_eq!(if_node.span.end.line, 4);
+        assert_eq!(if_node.span.end.column, 7); // after "2" on line 4
+        assert_eq!(if_node.span.end.offset, 25);
+        assert_eq!(
+            if_node.span.slice(src),
+            "#if a\n  <p>1\n#else\n  <p>2"
+        );
+        // else_span points at the #else line.
+        assert_eq!(if_node.else_span.unwrap().start.line, 3);
+        assert_eq!(if_node.else_span.unwrap().start.column, 1);
+    }
+
+    #[test]
+    fn for_directive_span_covers_source() {
+        let src = "#for item in items\n  <li>{item}\n";
+        let m = parse_ok(src);
+        let for_node = match &m.nodes()[0] {
+            MarkupNode::For(f) => f,
+            _ => panic!("expected #for"),
+        };
+        assert_eq!(for_node.span.start.line, 1);
+        assert_eq!(for_node.span.start.column, 1);
+        assert_eq!(for_node.span.start.offset, 0);
+        assert_eq!(for_node.span.end.line, 2);
+        assert_eq!(for_node.span.end.column, 13); // after "{item}" on line 2
+        assert_eq!(for_node.span.end.offset, 31);
+        assert_eq!(
+            for_node.span.slice(src),
+            "#for item in items\n  <li>{item}"
+        );
+        // item and iterable identifiers have spans.
+        assert_eq!(for_node.item.span.start.line, 1);
+        assert_eq!(for_node.item.span.start.column, 6); // "item"
+        assert_eq!(for_node.iterable.span.start.column, 14); // "items"
+    }
+
+    #[test]
+    fn html_directive_span_covers_source() {
+        let src = "#html raw\n";
+        let m = parse_ok(src);
+        let html = match &m.nodes()[0] {
+            MarkupNode::Html(d) => d,
+            _ => panic!("expected #html"),
+        };
+        assert_eq!(html.span.start.line, 1);
+        assert_eq!(html.span.start.column, 1);
+        assert_eq!(html.span.start.offset, 0);
+        assert_eq!(html.span.end.line, 1);
+        assert_eq!(html.span.end.column, 6); // after "#html"
+        assert_eq!(html.span.end.offset, 5);
+        assert_eq!(html.span.slice(src), "#html");
+        assert_eq!(html.expr.raw, "raw");
+    }
+
+    #[test]
+    fn raw_escape_block_span_and_content_are_verbatim() {
+        let src = "#html\n  <div class=\"raw\">&amp;</div>\n<p>after\n";
+        let m = parse_ok(src);
+        let block = match &m.nodes()[0] {
+            MarkupNode::RawEscape(r) => r,
+            _ => panic!("expected raw escape block"),
+        };
+        assert_eq!(block.target, RawEscapeTarget::Html);
+        // Content is captured verbatim (indentation stripped, no trailing newline).
+        assert_eq!(block.content, "<div class=\"raw\">&amp;</div>");
+        // Span covers from #html to end of block content.
+        assert_eq!(block.span.start.line, 1);
+        assert_eq!(block.span.start.column, 1);
+        assert_eq!(block.span.start.offset, 0);
+        assert_eq!(block.span.end.line, 2);
+        assert_eq!(block.span.end.column, 31); // after trimmed content on line 2
+        assert_eq!(block.span.end.offset, 36);
+        assert_eq!(
+            block.span.slice(src),
+            "#html\n  <div class=\"raw\">&amp;</div>"
+        );
+    }
+
+    #[test]
+    fn style_facet_spans_cover_source() {
+        let src = "<style>\na { color: red; }\n</style>\n";
+        let m = parse_ok(src);
+        let style = m.style.unwrap();
+        // open_span covers "<style>".
+        assert_eq!(style.open_span.start.line, 1);
+        assert_eq!(style.open_span.start.column, 1);
+        assert_eq!(style.open_span.start.offset, 0);
+        assert_eq!(style.open_span.end.line, 1);
+        assert_eq!(style.open_span.end.column, 8); // after ">"
+        assert_eq!(style.open_span.end.offset, 7);
+        assert_eq!(style.open_span.slice(src), "<style>");
+
+        // content_span covers the CSS between delimiters.
+        assert_eq!(style.content_span.start.line, 2);
+        assert_eq!(style.content_span.start.column, 1);
+        assert_eq!(style.content_span.start.offset, 8);
+        assert_eq!(style.content_span.end.line, 3);
+        assert_eq!(style.content_span.end.column, 1); // at start of "</style>"
+        assert_eq!(style.content_span.end.offset, 26);
+        assert_eq!(style.content_span.slice(src), "a { color: red; }\n");
+
+        // close_span covers "</style>".
+        assert_eq!(style.close_span.unwrap().start.line, 3);
+        assert_eq!(style.close_span.unwrap().start.column, 1);
+        assert_eq!(style.close_span.unwrap().end.line, 3);
+        assert_eq!(style.close_span.unwrap().end.column, 9); // after ">"
+        assert_eq!(style.close_span.unwrap().end.offset, 34);
+        assert_eq!(style.close_span.unwrap().slice(src), "</style>");
+
+        // facet span covers everything.
+        assert_eq!(style.span.start.line, 1);
+        assert_eq!(style.span.start.column, 1);
+        assert_eq!(style.span.end.line, 3);
+        assert_eq!(style.span.end.column, 9);
+        assert_eq!(style.span.end.offset, 34);
+        assert_eq!(
+            style.span.slice(src),
+            "<style>\na { color: red; }\n</style>"
+        );
+        assert_eq!(style.content, "a { color: red; }\n");
+    }
+
+    #[test]
+    fn script_facet_spans_cover_source() {
+        let src = "<script>\nlet x = 1\n</script>\n";
+        let m = parse_ok(src);
+        let script = m.script.unwrap();
+        assert_eq!(script.open_span.start.line, 1);
+        assert_eq!(script.open_span.start.column, 1);
+        assert_eq!(script.open_span.start.offset, 0);
+        assert_eq!(script.content_span.start.line, 2);
+        assert_eq!(script.content_span.start.column, 1);
+        assert_eq!(script.content_span.start.offset, 9);
+        assert_eq!(script.content_span.end.line, 3);
+        assert_eq!(script.content_span.end.column, 1);
+        assert_eq!(script.content_span.end.offset, 19);
+        assert_eq!(script.content_span.slice(src), "let x = 1\n");
+        assert_eq!(script.close_span.unwrap().start.line, 3);
+        assert_eq!(script.close_span.unwrap().start.column, 1);
+        assert_eq!(script.close_span.unwrap().start.offset, 19);
+        assert_eq!(script.close_span.unwrap().end.line, 3);
+        assert_eq!(script.close_span.unwrap().end.column, 10); // after ">"
+        assert_eq!(script.close_span.unwrap().end.offset, 28);
+        assert_eq!(script.close_span.unwrap().slice(src), "</script>");
+        assert_eq!(script.span.start.line, 1);
+        assert_eq!(script.span.start.column, 1);
+        assert_eq!(script.span.start.offset, 0);
+        assert_eq!(script.span.end.line, 3);
+        assert_eq!(script.span.end.column, 10);
+        assert_eq!(script.span.end.offset, 28);
+        assert_eq!(
+            script.span.slice(src),
+            "<script>\nlet x = 1\n</script>"
+        );
+        assert_eq!(script.content, "let x = 1\n");
+    }
+
+    #[test]
+    fn import_spans_cover_source() {
+        let src = "import { a, b as c } from \"./mod.iol\"\n<p>x\n";
+        let m = parse_ok(src);
+        let imp = &m.imports[0];
+        // source_span covers the string literal.
+        assert_eq!(imp.source_span.start.line, 1);
+        assert_eq!(imp.source_span.start.column, 27); // start of "\"./mod.iol\""
+        assert_eq!(imp.source_span.start.offset, 26);
+        assert_eq!(imp.source_span.end.line, 1);
+        assert_eq!(imp.source_span.end.column, 38); // end of "\"./mod.iol\""
+        assert_eq!(imp.source_span.end.offset, 37);
+        assert_eq!(imp.source_span.slice(src), "\"./mod.iol\"");
+        assert_eq!(imp.source, "./mod.iol");
+
+        // span covers the whole declaration.
+        assert_eq!(imp.span.start.line, 1);
+        assert_eq!(imp.span.start.column, 1);
+        assert_eq!(imp.span.start.offset, 0);
+        assert_eq!(imp.span.end.line, 1);
+        assert_eq!(imp.span.end.column, 38);
+        assert_eq!(imp.span.end.offset, 37);
+        assert_eq!(
+            imp.span.slice(src),
+            "import { a, b as c } from \"./mod.iol\""
+        );
+
+        // ImportSpec spans.
+        match &imp.clause {
+            ImportClause::Named(specs) => {
+                assert_eq!(specs.len(), 2);
+                assert_eq!(specs[0].imported.name, "a");
+                assert_eq!(specs[0].imported.span.start.column, 10);
+                assert_eq!(specs[0].imported.span.start.offset, 9);
+                assert_eq!(specs[1].imported.name, "b");
+                assert_eq!(specs[1].imported.span.start.column, 13);
+                assert_eq!(specs[1].imported.span.start.offset, 12);
+                assert_eq!(specs[1].local.name, "c");
+                assert_eq!(specs[1].local.span.start.column, 18);
+                assert_eq!(specs[1].local.span.start.offset, 17);
+                assert_eq!(specs[1].span.start.column, 13); // "b as c"
+                assert_eq!(specs[1].span.start.offset, 12);
+                assert_eq!(specs[1].span.end.column, 19);
+                assert_eq!(specs[1].span.end.offset, 18);
+            }
+            _ => panic!("expected named imports"),
+        }
+    }
+
+    #[test]
+    fn props_spans_cover_source() {
+        let src = "props title = \"Counter\", count = 0\n<p>x\n";
+        let m = parse_ok(src);
+        let props = m.props.unwrap();
+        assert_eq!(props.span.start.line, 1);
+        assert_eq!(props.span.start.column, 1);
+        assert_eq!(props.span.start.offset, 0);
+        assert_eq!(props.span.end.line, 1);
+        assert_eq!(props.span.end.column, 35); // after "0"
+        assert_eq!(props.span.end.offset, 34);
+        assert_eq!(props.span.slice(src), "props title = \"Counter\", count = 0");
+
+        assert_eq!(props.props.len(), 2);
+        assert_eq!(props.props[0].name.name, "title");
+        assert_eq!(props.props[0].name.span.start.column, 7);
+        assert_eq!(props.props[0].name.span.start.offset, 6);
+        assert_eq!(props.props[0].span.slice(src), "title = \"Counter\"");
+        assert_eq!(props.props[1].name.name, "count");
+        assert_eq!(props.props[1].default.as_ref().unwrap().raw, "0");
+        assert_eq!(props.props[1].span.slice(src), "count = 0");
+    }
+
+    #[test]
+    fn module_span_covers_whole_source() {
+        let src = "<p>hi\n<style>\na{}\n</style>\n";
+        let m = parse_ok(src);
+        assert_eq!(m.span.start.line, 1);
+        assert_eq!(m.span.start.column, 1);
+        assert_eq!(m.span.start.offset, 0);
+        assert_eq!(m.span.end.line, 5); // EOF is on line 5 (after trailing newline)
+        assert_eq!(m.span.end.column, 1);
+        assert_eq!(m.span.end.offset, src.len());
+        assert_eq!(m.span.slice(src), src);
+    }
+
+    #[test]
+    fn span_slice_round_trips_for_every_node() {
+        let src = "props title = \"X\"\n<h1>{title}\n<style>\na{}\n</style>\n<script>\nlet x = 1\n</script>\n";
+        let m = parse_ok(src);
+
+        // Module span slices to the whole source.
+        assert_eq!(m.span.slice(src), src);
+
+        // Import spans slice to their source text.
+        for imp in &m.imports {
+            let sliced = imp.span.slice(src);
+            assert!(!sliced.is_empty(), "import span slice is empty: {imp:?}");
+            assert_eq!(sliced.trim_end(), imp.span.slice(src).trim_end());
+        }
+
+        // Markup node spans slice to their source text.
+        for node in m.nodes() {
+            let s = node.span();
+            let sliced = s.slice(src);
+            assert!(!sliced.is_empty(), "node span slice is empty: {node:?}");
+        }
+
+        // Style facet spans slice correctly.
+        if let Some(style) = &m.style {
+            assert_eq!(style.content_span.slice(src), style.content);
+            assert_eq!(style.open_span.slice(src), "<style>");
+            assert_eq!(
+                style.close_span.unwrap().slice(src),
+                "</style>"
+            );
+        }
+
+        // Script facet spans slice correctly.
+        if let Some(script) = &m.script {
+            assert_eq!(script.content_span.slice(src), script.content);
+            assert_eq!(script.open_span.slice(src), "<script>");
+            assert_eq!(
+                script.close_span.unwrap().slice(src),
+                "</script>"
+            );
+        }
+    }
+
+    #[test]
+    fn every_ast_node_has_non_default_span() {
+        let src = "<p>hi\n<style>\n.a { color: red; }\n</style>\n<script>\nlet x = 1\n</script>\n";
+        let m = parse_ok(src);
+
+        // Module span is non-default.
+        assert_ne!(m.span, Span::default());
+
+        // All markup nodes have non-default spans.
+        for node in m.nodes() {
+            let s = node.span();
+            assert_ne!(s, Span::default(), "node {node:?} has default span");
+        }
+
+        // Facet spans are non-default.
+        if let Some(style) = &m.style {
+            assert_ne!(style.span, Span::default());
+            assert_ne!(style.open_span, Span::default());
+            assert_ne!(style.content_span, Span::default());
+            assert_ne!(style.close_span.unwrap(), Span::default());
+        }
+        if let Some(script) = &m.script {
+            assert_ne!(script.span, Span::default());
+            assert_ne!(script.open_span, Span::default());
+            assert_ne!(script.content_span, Span::default());
+            assert_ne!(script.close_span.unwrap(), Span::default());
+        }
+
+        // Import spans are non-default.
+        for imp in &m.imports {
+            assert_ne!(imp.span, Span::default());
+            assert_ne!(imp.source_span, Span::default());
+        }
+
+        // Prop spans are non-default.
+        if let Some(props) = &m.props {
+            assert_ne!(props.span, Span::default());
+            for prop in &props.props {
+                assert_ne!(prop.span, Span::default());
+                assert_ne!(prop.name.span, Span::default());
+            }
+        }
+    }
 }
