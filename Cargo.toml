@@ -1,0 +1,16 @@
+[package]
+name = "iolite"
+description = "Iolite transpiler: one .iol source into HTML, CSS and JS"
+version = "0.1.0"
+edition = "2021"
+
+# The compiler core is implemented in Rust (docs/plan.md invariant #10, §D14;
+# issue #20). The Prototype 2 runtime helper layer and its test harness remain
+# authored JavaScript/TypeScript under harness/ (issue #22).
+# See docs/SPEC.md §7 and docs/design.md §13.
+
+[[bin]]
+name = "iolite"
+path = "src/main.rs"
+
+[workspace]

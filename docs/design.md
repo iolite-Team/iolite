@@ -219,3 +219,16 @@ implement-against baseline, not that final freeze.
 - Modules: file-per-module already; what replaces imports?
 - Naming: how short can keywords get before readability objects?
 - Raw blocks: exact sigils for embedded HTML/CSS/JS.
+
+## 13. Implementation language
+
+The compiler core — lexer, parser, AST, IR, code generators, CLI (`build` /
+`fmt` / `check`), formatter and LSP — is implemented in **Rust**, not
+JavaScript. Only the runtime helper layer (signals/effects/list
+reconciliation/shared stores) is authored JavaScript/TypeScript and embedded
+as a versioned asset (docs/plan.md §D14), and small scripts may use Python.
+This is invariant #10 in docs/plan.md §3 ("Rust-first implementation").
+
+Rust sources live at the repository root: `Cargo.toml` plus `src/`. CI builds
+and tests them with `cargo test` after installing the Rust toolchain; the
+Python test suite in `tests/` runs alongside it.

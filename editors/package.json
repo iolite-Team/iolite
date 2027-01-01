@@ -1,0 +1,36 @@
+{
+  "name": "iolite-language",
+  "displayName": "Iolite",
+  "description": "Syntax highlighting for Iolite (.iol) files",
+  "version": "0.1.0",
+  "publisher": "iolite-team",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "iolite",
+        "aliases": [
+          "Iolite",
+          "iolite"
+        ],
+        "extensions": [
+          ".iol"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "iolite",
+        "scopeName": "source.iolite",
+        "path": "./iolite.tmLanguage.json"
+      }
+    ]
+  }
+}

@@ -333,15 +333,6 @@ props items = []
   <p>{items.length} items
 ```
 
-Mixed content — text lines beside a child element, in block form:
-
-```iolite
-<p>
-  Hello
-  <b>world
-  !
-```
-
 Utility module (shared store, D6) — script facet only:
 
 ```iolite
@@ -350,6 +341,15 @@ Utility module (shared store, D6) — script facet only:
   export const doubled = derived(() => count * 2)
   export function increment(step = 1) { count += step }
 </script>
+```
+
+Mixed content — text lines beside a child element, in block form:
+
+```iolite
+<p>
+  Hello
+  <b>world
+  !
 ```
 
 ## 10. Well-formedness constraints (checker, beyond parsing)

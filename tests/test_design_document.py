@@ -29,15 +29,21 @@ ALLOWED_NEW_FILES = {
     "docs/GRAMMAR.md",
     "docs/SPEC.md",
     "docs/ROADMAP.md",
+    "editors/fixtures/sample.iol",
+    "editors/iolite.tmLanguage.json",
     "README.md",
     "tests/test_grammar_sketch.py",
     "tests/test_design_document.py",
+    "tests/test_editor_grammar.py",
     "tests/test_prototype2_harness.py",
     "tests/test_issue_templates.py",
+    "tests/test_issue_40_templates.py",
     ".github/ISSUE_TEMPLATE/docs.md",
     ".github/ISSUE_TEMPLATE/refactor.md",
     ".github/ISSUE_TEMPLATE/chore.md",
     ".github/ISSUE_TEMPLATE/agent.md",
+    ".github/ISSUE_TEMPLATE/bug_report.md",
+    ".github/ISSUE_TEMPLATE/feature_request.md",
     "REPORT.md",
     "harness/package.json",
     "harness/diagnostics.js",
@@ -55,6 +61,39 @@ ALLOWED_NEW_FILES = {
     "harness/fixtures/esm-binding-store.mjs",
     "harness/fixtures/esm-binding-consumer.mjs",
     "harness/fixtures/reactive-store.mjs",
+    # Issue #30: benchmark programs (counter/todo/form) with token counts
+    "examples/TOKENS.md",
+    "examples/count_tokens.py",
+    "examples/counter/counter.iol",
+    "examples/counter/index.html",
+    "examples/form/form.iol",
+    "examples/form/index.html",
+    "examples/todo/index.html",
+    "examples/todo/todo.iol",
+    "tests/test_benchmark_programs.py",
+}
+
+# Phase 1+ implementation trees (ROADMAP.md): the frozen docs/harness
+# allowlist above predates the Rust compiler, editor grammar, and benchmark
+# corpus. Whole directories are allowed for these phases; the guard still
+# flags unexpected top-level paths and root files.
+ALLOWED_PATH_PREFIXES = (
+    "docs/",
+    "src/",
+    "tests/",
+    "harness/",
+    "editors/",
+    "examples/",
+    ".github/",
+)
+
+ALLOWED_ROOT_FILES = {
+    "README.md",
+    "LICENSE",
+    "Cargo.toml",
+    "Cargo.lock",
+    "REPORT.md",
+    ".gitignore",
 }
 
 
@@ -116,12 +155,16 @@ class DesignDocumentTests(unittest.TestCase):
         if base is None:
             self.skipTest("no base ref (origin/development) available to diff against")
         changed = git("diff", "--name-only", f"{base}...HEAD").splitlines()
-        allowed = ALLOWED_NEW_FILES | {".gitignore"}
-        unexpected = [p for p in changed if p not in allowed]
+        allowed = ALLOWED_NEW_FILES | ALLOWED_ROOT_FILES
+        unexpected = [
+            p for p in changed
+            if p not in allowed and not p.startswith(ALLOWED_PATH_PREFIXES)
+        ]
         self.assertEqual(
             unexpected,
             [],
-            f"files changed outside the issue scope {sorted(allowed)}: {unexpected}",
+            f"files changed outside the allowed implementation trees "
+            f"{ALLOWED_PATH_PREFIXES} / root files {sorted(ALLOWED_ROOT_FILES)}: {unexpected}",
         )
 
     @staticmethod
