@@ -1,13 +1,14 @@
 //! Iolite command-line interface.
 //!
 //! A thin wrapper around the compiler core. `iolite <file.iol>` transpiles one
-//! source into JSON `{html, css, js}`; `iolite compile <file.iol>` writes the
-//! `.html`/`.css`/`.js` files next to the source (docs/COMPILATION.md);
-//! `parse`/`check` validate it; `fmt` formats the canonical source in place
-//! and echoes it to stdout. `fmt --check` reports drift without rewriting
-//! (exit 1 when the file is not canonical, exit 0 otherwise) and `fmt --diff`
-//! prints a unified diff of the changes. Exit codes are machine-readable for
-//! CI. No external dependencies: the core and CLI are pure std.
+//! source into JSON `{html, css, js}`; `iolite build <file.iol>` (the
+//! end-to-end build, alias `iolite compile <file.iol>`) writes the `.html`/
+//! `.css`/`.js` files next to the source (docs/COMPILATION.md); `parse`/`check`
+//! validate it; `fmt` formats the canonical source in place and echoes it to
+//! stdout. `fmt --check` reports drift without rewriting (exit 1 when the file
+//! is not canonical, exit 0 otherwise) and `fmt --diff` prints a unified diff
+//! of the changes. Exit codes are machine-readable for CI. No external
+//! dependencies: the core and CLI are pure std.
 
 use std::env;
 use std::fs;
@@ -23,13 +24,20 @@ fn main() {
         [_, cmd, file] if cmd == "parse" || cmd == "check" => {
             run_parse(file);
         }
-        [_, cmd, file] if cmd == "compile" => {
+        [_, cmd, file] if cmd == "compile" || cmd == "build" => {
             run_compile(file);
         }
         [_, cmd, rest @ ..] if cmd == "fmt" || cmd == "format" => {
             run_format(rest);
         }
-        [_, cmd] if cmd == "parse" || cmd == "check" || cmd == "compile" || cmd == "fmt" || cmd == "format" => {
+        [_, cmd]
+            if cmd == "parse"
+                || cmd == "check"
+                || cmd == "compile"
+                || cmd == "build"
+                || cmd == "fmt"
+                || cmd == "format" =>
+        {
             eprintln!("usage: iolite {cmd} <file.iol>");
             process::exit(2);
         }
@@ -40,6 +48,7 @@ fn main() {
             eprintln!("usage: iolite <source.iol>");
             eprintln!("       iolite parse <file.iol>");
             eprintln!("       iolite check <file.iol>");
+            eprintln!("       iolite build <file.iol>");
             eprintln!("       iolite compile <file.iol>");
             eprintln!("       iolite fmt [--check|--diff] <file.iol>");
             process::exit(2);
