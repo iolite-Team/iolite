@@ -1,25 +1,18 @@
-# Benchmark counts (v0.1.0 fixtures)
+# Benchmark token counts (v0.1.0 fixtures)
 
-Per-pair source size for the iolite benchmark programs
+Per-pair source token counts for the iolite benchmark programs
 (counter, todo, form): iolite ``.iol`` source versus the
 hand-written ``index.html`` equivalent.
 
 ## Method
 
-Counts are local, offline approximations — no network, no API keys,
-and no external tokenizer — so the same inputs produce the same
-counts on any machine and re-running
-``examples/count_tokens.py`` regenerates this file byte-for-byte:
-
-- **source count** — lines of source (``len(text.splitlines())``)
-- **character count** — Unicode code points (``len(text)``)
-- **token count** — whitespace-delimited words
-  (``len(text.split())``), one token ~= one word
-
-Reproducible commands (run from the repository root):
-
-    python3 examples/count_tokens.py          # regenerate TOKENS.md
-    python3 examples/count_tokens.py --check  # CI: exit non-zero if stale
+Token counts are a local, offline approximation: **one token**
+approximates **one whitespace-delimited word**
+``(len(text.split()))`` on the raw file text, UTF-8 decoded.
+No network, no API keys, and no external tokenizer are involved, so
+the same inputs produce the same counts on any machine and
+re-running ``examples/count_tokens.py`` regenerates this file
+byte-for-byte.
 
 This is a **source-size baseline only**: it compares ``.iol``
 source against hand-written HTML/CSS/JS equivalents. It does not
@@ -30,18 +23,17 @@ Emitted-output and agent-task benchmarks come with the transpiler
 
 ## Results
 
-| Program | .iol lines | .iol chars | .iol tokens | HTML lines | HTML chars | HTML tokens | Δ tokens (html − .iol) |
-|---------|------------|------------|-------------|------------|------------|-------------|------------------------|
-| counter | 15 | 305 | 41 | 36 | 645 | 72 | +31 |
-| todo | 26 | 446 | 57 | 49 | 1029 | 119 | +62 |
-| form | 28 | 579 | 66 | 47 | 1072 | 113 | +47 |
+| Program | .iol tokens | index.html tokens | Δ (html − .iol) |
+|---------|-------------|-------------------|-----------------|
+| counter | 41 | 72 | +31 |
+| todo | 57 | 119 | +62 |
+| form | 66 | 113 | +47 |
 
 ## What this comparison does and does not prove
 
-- It **does** show the source-size baseline: how many source lines,
-  characters, and tokens an agent reads or writes for the iolite
-  version versus a hand-written HTML/CSS/JS equivalent of the same
-  program.
+- It **does** show the source-size baseline: how many tokens an agent
+  reads or writes for the iolite version versus a hand-written
+  HTML/CSS/JS equivalent of the same program.
 - It **does not** prove transpiler output is smaller, since no
   transpiler exists yet and emitted output is not compared here.
 - It **does not** measure agent task cost (generated tokens,
