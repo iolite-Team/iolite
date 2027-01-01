@@ -15,12 +15,19 @@ possible — without becoming unreadable to a human.
 
 The language transpiles a single `.iol` source file into three outputs:
 
-| Source concern        | Transpiles to | Examples                      |
-| --------------------- | ------------- | ----------------------------- |
-| Structure / content   | HTML          | elements, text, attributes    |
-| Presentation          | CSS           | layout, colour, typography    |
-| Behaviour / state     | JS            | handlers, state, computed UI  |
+| Source concern        | Compiles to | Examples                      |
+| --------------------- | ----------- | ----------------------------- |
+| Structure / content   | HTML        | elements, text, attributes    |
+| Style / presentation  | CSS         | layout, colour, typography    |
+| Behaviour / state     | JavaScript  | state, handlers, computed UI  |
 | Anything else         | raw passthrough | embedded HTML/CSS/JS blocks |
+
+Compilation output is defined by concern:
+
+- `.iol` structure compiles to HTML.
+- `.iol` style compiles to CSS.
+- `.iol` state compiles to JavaScript.
+- `.iol` handlers compile to JavaScript.
 
 ## 2. Design principles
 

@@ -45,6 +45,10 @@ Only the canonical AI-minimal profile (§9 examples) is in this grammar.
 The human-expanded form is a generated view of the same AST, not a
 second syntax to parse (D11).
 
+Blank and `//` comment lines (§2) may appear between top-level
+constructs (imports, props, markup, facets) as trivia; they are never
+emitted and, outside style/script facet content, carry no structure.
+
 ## 2. Lexical rules
 
 - **Encoding/lines.** UTF-8 (one optional leading BOM is stripped).
@@ -126,9 +130,11 @@ prop       ::= identifier ["=" js_expression]
 The declaration ends at a newline at bracket depth 0 (commas and
 newlines inside `()`, `[]`, `{}`, strings, or comments do not split or
 end it). The grammar requires at least one prop: a bare `props` line is
-a parse error — omit the declaration instead. A prop without `=` is
-required; with `=` the expression is its per-instance default
-(evaluation order and reference restrictions: D7,
+a parse error — omit the declaration instead.
+A default expression runs to the next comma at bracket depth 0
+or to that terminating newline. A prop without `=` is required; with
+`=` the expression is its
+per-instance default (evaluation order and reference restrictions: D7,
 W6). There is no type annotation syntax in v0.1.0 (D15).
 
 ## 5. Markup
@@ -165,8 +171,9 @@ element     ::= "<" tag_name attribute* ">" [inline_content] [block]
 tag_name    ::= html_name | component_name
 html_name   ::= [a-z][A-Za-z0-9_.:-]*        (lowercase initial letter;
                                                  camelCase SVG names allowed)
-component_name ::= [A-Z][A-Za-z0-9_$]*          (valid JS identifier,
-                                                 capitalised initial)
+component_name ::= [A-Z][A-Za-z0-9_$]*          (ASCII identifier shape,
+                                                 capitalised initial — the
+                                                 production is normative)
 ```
 
 The opening tag is exactly one line. The first letter selects the kind:
@@ -219,6 +226,13 @@ text — nested elements cannot appear on a parent's line, only in its
 indented block (one canonical shape). An interpolation-only line is a
 child node by itself.
 
+Mixed content — text standing beside child elements — uses the block
+form, never a mixture on one line: standalone text and interpolation
+lines appear as siblings of element lines in the indented block
+(normative example in §9). A standalone text line's content is
+stripped of its indentation and trailing spaces, like inline content.
+A block line beginning with `#` must be a §5.5 directive.
+
 ### 5.5 Directives
 
 Directives are block-level nodes on their own line; the rest of the
@@ -269,12 +283,14 @@ style_facet ::= "<style>"  line raw_css  "</style>" line
 
 The opener is a line containing only `<style>` (trailing spaces
 allowed) at indentation 0, after markup. Everything up to the first
-line containing only `</style>` (optional leading spaces) is raw CSS
+line containing only `</style>` (optional leading indentation and
+trailing spaces) is raw CSS
 handed to the host CSS parser — no Iolite syntax is recognised inside,
 and scoping of selectors/classes is a semantic/codegen concern (D9).
 The content is captured verbatim. (As in HTML, a literal `</style>`
 line inside CSS text cannot be represented; authors concatenate in
-code that generates CSS instead.)
+code that generates CSS instead.) End of file before the closer is a
+parse error.
 
 ## 8. Script facet and reactive declarations
 
@@ -308,8 +324,10 @@ declared name are ordinary JS identifiers the compiler rewrites (D6):
 is a read-only computed value, `ref(…)` is a DOM ref cell bindable via
 `ref={identifier}` (§5.3). Only `state`/`derived` may carry `export`
 (utility-module shared stores, §9); `ref` takes no `export`, as refs are
-per-instance DOM cells. Placement: top level of the script facet
-only, never nested in functions or conditionals (W5). No other
+per-instance DOM cells. The `ref` and `effect` forms take no
+`export`; the productions above are the only declaration spellings.
+Placement: top level of the script facet only, never nested in
+functions or conditionals (W5). No other
 declaration spellings exist — `state`/`derived`/`ref` used any other
 way are plain JS calls to (absent) user functions and will fail
 checking under W5's no-redeclaration rule.
@@ -364,6 +382,15 @@ Utility module (shared store, D6) — script facet only:
 </script>
 ```
 
+Mixed content — text lines beside a child element, in block form:
+
+```iolite
+<p>
+  Hello
+  <b>world
+  !
+```
+
 ## 10. Well-formedness constraints (checker, beyond parsing)
 
 The parser accepts the syntax above; these constraints are checked
@@ -386,6 +413,9 @@ after parsing and must be diagnostics, not silent acceptance:
 - **W6** Prop defaults may reference only earlier props (D7).
 - **W7** `key={…}` is meaningful only on direct children of a `#for`
   body; a scalar `ref={…}` inside a `#for` body is rejected (D6).
+- **W8** Script-facet host rejections (§8, D5): top-level `await`,
+  dynamic `import()`, `import.meta`, JSX, and TypeScript syntax are
+  diagnostics, not accepted JavaScript.
 
 ## 11. Not part of this grammar (superseded sketches)
 
@@ -423,6 +453,10 @@ dated entry here rather than rewriting history:
 
 - 0.1.0 (issue #19): initial freeze, reconciling `docs/SPEC.md`,
   `docs/plan.md` D1–D16, and `docs/design.md` §5 into one syntax.
+- 0.1.0 clarifications (issue #16): facet-closer trailing whitespace
+  and EOF error, mixed-content block form, W8 host-facet rejections,
+  and cross-document consistency — clarifications only, no construct
+  added or removed and no version bump.
 - 0.1.0 patch clarifications (issue #19 review pass, no version bump):
   trivia comments in the prologue, multi-line import clauses, at least
   one prop required, inline content may abut `>`, interpolation-only
