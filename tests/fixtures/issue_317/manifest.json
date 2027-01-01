@@ -1,0 +1,58 @@
+{
+  "dynamic-import.iol": [
+    {
+      "line": 2,
+      "column": 19,
+      "message": "dynamic `import()` is not allowed in a `<script>` facet (W8)"
+    }
+  ],
+  "import-in-script.iol": [
+    {
+      "line": 2,
+      "column": 1,
+      "message": "`import` declarations are not allowed inside a `<script>` facet; all imports live in the module prologue (W5)"
+    }
+  ],
+  "import-meta.iol": [
+    {
+      "line": 2,
+      "column": 13,
+      "message": "`import.meta` is not allowed in a `<script>` facet (W8)"
+    }
+  ],
+  "jsx-in-script.iol": [
+    {
+      "line": 2,
+      "column": 1,
+      "message": "JSX syntax is not allowed in a `<script>` facet (W8)"
+    }
+  ],
+  "redeclare-ref.iol": [
+    {
+      "line": 2,
+      "column": 1,
+      "message": "`ref` is a built-in script-facet declaration and must not be redeclared (W5)"
+    }
+  ],
+  "redeclare-state.iol": [
+    {
+      "line": 2,
+      "column": 1,
+      "message": "`state` is a built-in script-facet declaration and must not be redeclared (W5)"
+    }
+  ],
+  "top-level-await.iol": [
+    {
+      "line": 2,
+      "column": 1,
+      "message": "top-level `await` is not allowed in a `<script>` facet (W8)"
+    }
+  ],
+  "typescript-in-script.iol": [
+    {
+      "line": 2,
+      "column": 1,
+      "message": "TypeScript syntax is not allowed in a `<script>` facet (W8)"
+    }
+  ]
+}

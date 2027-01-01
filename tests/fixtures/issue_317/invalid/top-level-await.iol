@@ -1,0 +1,3 @@
+<script>
+await fetch("/")
+</script>

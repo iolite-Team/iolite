@@ -112,6 +112,7 @@ diagnostics each invalid fixture must report, and
 | `<style>` / `<script>` opener line, raw CSS/JS capture, closing tag | Covered | The content is captured verbatim; no Iolite syntax is recognized inside. |
 | Unclosed `<style>` / `<script>` facet | Rejected | "unclosed `<style>` facet …" / "unclosed `<script>` facet …". |
 | Duplicate facet, style after script | Rejected | |
+| W5/W8 script-facet host restrictions (§8): no `import` declarations inside<br>the script facet, no top-level `await`, no dynamic `import()`, no<br>`import.meta`, no JSX/TypeScript syntax, and no redeclaration of the<br>built-in names `state`/`derived`/`ref`/`effect` | Rejected | Positioned diagnostics (W5/W8); see `tests/fixtures/issue_317`. |
 
 ## §10 Well-formedness constraints
 
@@ -122,11 +123,15 @@ block, void element with content, non-empty `#if`/`#for`/`#else` blocks,
 `#html` without a block, `#else` pairing), W3 (duplicate attribute,
 duplicate prop name, `slot`/`name` on `<slot>` and `slot=` assignment must
 be static strings), W7 (`key={…}` only on direct `#for` body children;
-scalar `ref={…}` inside a `#for` body), and the lexical rejections above.
+scalar `ref={…}` inside a `#for` body), W5 (no `import` declarations inside
+the script facet; built-in names `state`/`derived`/`ref`/`effect` are not
+redeclared as `let`/`const` bindings), W8 (top-level `await`, dynamic
+`import()`, `import.meta`, JSX and TypeScript syntax in the script facet),
+and the lexical rejections above.
 
 Deferred (must become diagnostics in a later pass):
 
-W4 (component resolution), W5 (`state`/`derived`/`ref`/`effect` forms,
-`import` inside the script facet, built-in name redeclaration, top-level
-`await`, dynamic `import()`, `import.meta`, JSX, TypeScript), and W6 (prop
+W4 (component resolution), the rest of W5 (top-level-only placement and
+single-identifier binding of the `state`/`derived`/`ref`/`effect` forms, and
+assignment to derived, prop, imported, or ref bindings), and W6 (prop
 defaults may reference only earlier props).
