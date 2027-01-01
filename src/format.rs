@@ -469,4 +469,21 @@ mod tests {
         assert_idempotent(src);
         assert_round_trip_ast(src);
     }
+
+    /// Single-shape behaviour: structurally-insignificant blank lines carry no
+    /// structure (GRAMMAR.md §2) and must be collapsed to one canonical shape
+    /// — exactly one blank line between facet groups, none inside markup — no
+    /// matter how many blank lines the source had.
+    #[test]
+    fn formats_extra_blank_lines_collapse_to_single_shape() {
+        let src =
+            "import \"./x.iol\"\n\n\nprops title = \"Counter\"\n\n\n<h1>{title}\n\n\n<style>\n  button { color: red; }\n</style>\n";
+        let formatted = fmt(src);
+        assert_eq!(
+            formatted,
+            "import \"./x.iol\"\nprops title = \"Counter\"\n\n<h1>{title}\n\n<style>\n  button { color: red; }\n</style>\n"
+        );
+        assert_idempotent(src);
+        assert_round_trip_ast(src);
+    }
 }
