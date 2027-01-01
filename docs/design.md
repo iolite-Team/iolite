@@ -1,9 +1,11 @@
 # Iolite — complete system design
 
-**Status: pre-freeze.** This document is a design proposal, not a frozen
-specification. No grammar, runtime output (HTML/CSS/JS shape), CLI behaviour,
+**Status: pre-freeze.** This document is a design proposal, not a finally
+frozen specification. No runtime output (HTML/CSS/JS shape), CLI behaviour,
 or tooling contract is frozen yet. **§6 (prototypes) and §9 (benchmark) still
-gate freezing:** nothing is declared frozen until both pass.
+gate freezing:** nothing is declared *finally* frozen until both pass. The
+v0.1.0 syntax *sketch* is frozen in `docs/GRAMMAR.md` (issue #16) for
+Phase 1 to implement against; that sketch freeze is not the final freeze.
 
 This document lives next to `docs/plan.md` (issue #5 / PR #6), which it
 assumes has been reviewed, and is related to `docs/SPEC.md` (language
@@ -27,7 +29,7 @@ does not decide the remaining §8.1 product items.
 
 In scope:
 
-- Lexer and parser for the (not-yet-frozen) grammar sketch
+- Lexer and parser for the frozen v0.1.0 grammar sketch (`docs/GRAMMAR.md`)
 - Semantic analysis and diagnostics with stable error codes and source spans
 - Code generation emitting plain HTML, CSS, and JS (no framework dependency)
 - Canonical formatter (`iolite fmt`) producing one deterministic shape
@@ -40,8 +42,9 @@ Non-goals:
 
 - General-purpose systems programming (browsers do not run it)
 - A runtime framework dependency; output is plain HTML/CSS/JS
-- Backward-compatibility promises yet; the grammar is draft and breaking
-  changes are expected until frozen
+- Backward-compatibility promises yet; breaking *semantic* changes are
+  expected until the final freeze (the v0.1.0 syntax sketch is frozen —
+  see `docs/GRAMMAR.md` §13)
 - Cleverness for its own sake; golfed syntax that humans cannot read fails
   the readability principle
 - Deciding the remaining §8.1 product items (out of scope here)
@@ -90,28 +93,29 @@ Concerns are separated so each output can be tested in isolation: the parser
 produces an AST independent of the emitter, and each emitter (HTML, CSS, JS)
 takes the same IR and produces one file.
 
-## 5. Language surface (not frozen)
+## 5. Language surface (sketch frozen v0.1.0; final freeze pending)
 
-The concrete syntax is illustrative and drawn from `docs/SPEC.md` and
-`docs/README.md`. **Freeze-of-sketch update (issue #16):** the syntax
-sketch is now frozen at v0.1.0 in `docs/GRAMMAR.md`, which Phase 1
-implements against. That freezes the *sketch* only — the final freeze
-of grammar, runtime, and tooling contracts below still requires §6
-(prototypes) and §9 (benchmark) to pass, and any syntax change they
-force goes through the version-bump procedure in `docs/GRAMMAR.md` §13.
-This section records the current sketch only:
+The concrete syntax is normative in `docs/GRAMMAR.md`: the grammar
+sketch frozen at v0.1.0 by issue #16, which Phase 1 implements against.
+That freezes the *sketch* only — the final freeze of grammar, runtime,
+and tooling contracts below still requires §6 (prototypes) and §9
+(benchmark) to pass, and any syntax change they force goes through the
+version-bump procedure in `docs/GRAMMAR.md` §13. This section summarises
+the frozen sketch:
 
-- Indentation-delimited blocks (delimiter to be decided — see SPEC §5 open
-  questions)
-- Short keywords (`fn`, `state`, `app`, `style`) where unambiguous
+- Indentation-delimited markup blocks (`docs/GRAMMAR.md` §5); the
+  `<style>`/`<script>` facets retain their delimiter lines (§7/§8 there)
+- Contextual words only where unambiguous (`props`, directives, facets);
+  `state`/`derived`/`ref`/`effect` are script-facet call forms (§8 there)
 - One statement per line; a fact stated once, with styling and behaviour
   attaching to the same line as the element
 - Raw escape blocks for embedded HTML/CSS/JS
 - No semicolons, no braces-with-boilerplate, no repeated closing tags
 - Entry points, types, imports, and file skeletons inferred or generated
 
-The exact grammar, sigils for raw blocks, and reactivity model (explicit vs.
-inferred state) remain open questions pending the §6 prototypes.
+The syntax spellings are frozen in `docs/GRAMMAR.md` v0.1.0; the semantics
+behind them (including the reactivity model) remain open pending the §6
+prototypes.
 
 ## 6. Prototypes — first freeze gate
 
@@ -177,21 +181,27 @@ not a claim, and the design remains unfrozen.
 
 ## 10. Freeze status
 
-**Pre-freeze — not frozen.**
+**Pre-freeze — not frozen (final).**
 
-The following remain unfrozen and may change:
+The grammar *sketch* is frozen at v0.1.0 in `docs/GRAMMAR.md` (issue
+#16; the roadmap item is checked) — stable enough for Phase 1 to
+implement against. The *final* freeze is still pending. The following
+remain unfrozen and may change:
 
-- Grammar and syntax (incl. block delimiting, raw-block sigils, keywords)
-- Reactivity model (explicit vs. inferred state)
-- Component/module conventions
+- Any syntax change the §6 prototypes or §9 benchmark force (via the
+  version-bump procedure in `docs/GRAMMAR.md` §13)
+- Reactivity model (explicit vs. inferred state) — the semantics behind
+  the frozen `state`/`derived` spellings
+- Component/module conventions beyond the frozen sketch
 - CLI flags, exit codes, and `check` output format
 - Formatter rules and emitted HTML/CSS/JS shape
 
-**What gates freezing:** §6 (prototypes) and §9 (benchmark). Both must pass
-and be reviewed before the grammar, runtime output, CLI, or tooling contracts
-are declared frozen. No grammar/runtime decisions are frozen ahead of the §6
-prototype gates, consistent with the roadmap ("Grammar sketch frozen enough
-to implement against" is still unchecked).
+**What gates the final freeze:** §6 (prototypes) and §9 (benchmark). Both
+must pass and be reviewed before the grammar, runtime output, CLI, or
+tooling contracts
+are declared finally frozen. No final grammar/runtime decisions are frozen
+ahead of the §6 prototype gates; the v0.1.0 sketch freeze above is the
+implement-against baseline, not that final freeze.
 
 ## 11. Related documents
 
