@@ -3,8 +3,11 @@
 //! A thin wrapper around the compiler core. `iolite <file.iol>` transpiles one
 //! source into JSON `{html, css, js}`; `iolite compile <file.iol>` writes the
 //! `.html`/`.css`/`.js` files next to the source (docs/COMPILATION.md);
-//! `parse`/`check` validate it; `fmt` prints the canonical formatted source.
-//! No external dependencies: the core and CLI are pure std.
+//! `parse`/`check` validate it; `fmt` formats the canonical source in place
+//! and echoes it to stdout. `fmt --check` reports drift without rewriting
+//! (exit 1 when the file is not canonical, exit 0 otherwise) and `fmt --diff`
+//! prints a unified diff of the changes. Exit codes are machine-readable for
+//! CI. No external dependencies: the core and CLI are pure std.
 
 use std::env;
 use std::fs;
@@ -23,8 +26,8 @@ fn main() {
         [_, cmd, file] if cmd == "compile" => {
             run_compile(file);
         }
-        [_, cmd, file] if cmd == "fmt" || cmd == "format" => {
-            run_format(file);
+        [_, cmd, rest @ ..] if cmd == "fmt" || cmd == "format" => {
+            run_format(rest);
         }
         [_, cmd] if cmd == "parse" || cmd == "check" || cmd == "compile" || cmd == "fmt" || cmd == "format" => {
             eprintln!("usage: iolite {cmd} <file.iol>");
@@ -38,7 +41,7 @@ fn main() {
             eprintln!("       iolite parse <file.iol>");
             eprintln!("       iolite check <file.iol>");
             eprintln!("       iolite compile <file.iol>");
-            eprintln!("       iolite fmt <file.iol>");
+            eprintln!("       iolite fmt [--check|--diff] <file.iol>");
             process::exit(2);
         }
     }
@@ -77,10 +80,41 @@ fn format_diagnostic(file: &str, diagnostic: &Diagnostic) -> String {
     )
 }
 
-/// `iolite fmt <file.iol>`: parse and print the canonical formatted source
-/// to stdout. The formatter has no alternate modes and is idempotent.
-fn run_format(file: &str) {
-    let source = match fs::read_to_string(file) {
+/// `iolite fmt [--check|--diff] <file.iol>`: parse and format the source.
+///
+/// Without flags, the file is formatted in place (rewritten with the canonical
+/// source) and the canonical source is echoed to stdout.
+///
+/// With `--check`, the file is not rewritten: it exits 0 when already
+/// formatted and exits 1 when drift is detected, printing a unified diff of
+/// the changes to stdout so CI can consume the result.
+///
+/// With `--diff`, a unified diff of the changes is printed to stdout and the
+/// command exits 0 (whether or not there is a diff).
+fn run_format(args: &[String]) {
+    let mut check = false;
+    let mut diff = false;
+    let mut file: Option<String> = None;
+
+    for arg in args {
+        match arg.as_str() {
+            "--check" => check = true,
+            "--diff" => diff = true,
+            name if !name.starts_with('-') => {
+                if file.is_some() {
+                    usage_exit();
+                }
+                file = Some(name.to_string());
+            }
+            _ => usage_exit(),
+        }
+    }
+
+    let Some(file) = file else {
+        usage_exit();
+    };
+
+    let source = match fs::read_to_string(&file) {
         Ok(source) => source,
         Err(error) => {
             eprintln!("error: cannot read {file}: {error}");
@@ -88,17 +122,167 @@ fn run_format(file: &str) {
         }
     };
 
-    match format_source(&source) {
-        Ok(formatted) => {
-            print!("{formatted}");
-        }
+    let formatted = match format_source(&source) {
+        Ok(formatted) => formatted,
         Err(diagnostics) => {
             for diagnostic in &diagnostics {
-                eprintln!("{}", format_diagnostic(file, diagnostic));
+                eprintln!("{}", format_diagnostic(&file, diagnostic));
             }
             process::exit(1);
         }
+    };
+
+    if check || diff {
+        let drifted = source != formatted;
+        if drifted {
+            print!("{}", unified_diff(&source, &formatted, &file));
+            if check {
+                process::exit(1);
+            }
+        }
+        return;
     }
+
+    // Format in place: rewrite the file and echo the canonical source.
+    if let Err(error) = fs::write(&file, &formatted) {
+        eprintln!("error: cannot write {file}: {error}");
+        process::exit(1);
+    }
+    print!("{formatted}");
+}
+
+fn usage_exit() -> ! {
+    eprintln!("usage: iolite fmt [--check|--diff] <file.iol>");
+    process::exit(2);
+}
+
+/// Unified diff of `original` versus `revised`, labelled with `path`.
+///
+/// Lines are compared as-is (trailing newlines are part of the last line's
+/// representation via `str::split('\n')`), so a drift that is only a trailing
+/// newline still shows up as an empty-line change.
+fn unified_diff(original: &str, revised: &str, path: &str) -> String {
+    let a: Vec<&str> = original.split('\n').collect();
+    let b: Vec<&str> = revised.split('\n').collect();
+    if a == b {
+        return format!("--- a/{path}\n+++ b/{path}\n");
+    }
+    let ops = diff_lines(&a, &b);
+    const CTX: usize = 3;
+    let mut out = String::new();
+    out.push_str(&format!("--- a/{path}\n+++ b/{path}\n"));
+    let mut i = 0usize; // lines consumed from `a`
+    let mut j = 0usize; // lines consumed from `b`
+    let mut pending: Vec<String> = Vec::new(); // equal lines awaiting context emit
+    let mut k = 0usize;
+    let n = ops.len();
+    while k < n {
+        match &ops[k] {
+            DiffOp::Equal(s) => {
+                pending.push(s.clone());
+                i += 1;
+                j += 1;
+                if pending.len() > CTX {
+                    pending.remove(0);
+                }
+                k += 1;
+            }
+            DiffOp::Insert(_) | DiffOp::Delete(_) => {
+                let start_i = i;
+                let start_j = j;
+                let mut del_count = 0usize;
+                let mut ins_count = 0usize;
+                let mut run_ops = Vec::new();
+                while k < n && !matches!(ops[k], DiffOp::Equal(_)) {
+                    match &ops[k] {
+                        DiffOp::Delete(_) => del_count += 1,
+                        DiffOp::Insert(_) => ins_count += 1,
+                        DiffOp::Equal(_) => unreachable!(),
+                    }
+                    run_ops.push(ops[k].clone());
+                    k += 1;
+                }
+                // Context after the change: up to CTX following equal lines.
+                let mut ctx_after = 0usize;
+                let mut after = Vec::new();
+                while ctx_after < CTX && k < n && matches!(ops[k], DiffOp::Equal(_)) {
+                    if let DiffOp::Equal(s) = &ops[k] {
+                        after.push(s.clone());
+                    }
+                    i += 1;
+                    j += 1;
+                    k += 1;
+                    ctx_after += 1;
+                }
+                let ctx_before = pending.len();
+                let old_count = ctx_before + del_count + ctx_after;
+                let new_count = ctx_before + ins_count + ctx_after;
+                let old_start = if old_count == 0 { 0 } else { start_i - ctx_before + 1 };
+                let new_start = if new_count == 0 { 0 } else { start_j - ctx_before + 1 };
+                out.push_str(&format!(
+                    "@@ -{},{} +{},{} @@\n",
+                    old_start, old_count, new_start, new_count
+                ));
+                for s in &pending {
+                    out.push_str(&format!(" {s}\n"));
+                }
+                pending.clear();
+                for op in &run_ops {
+                    match op {
+                        DiffOp::Delete(s) => out.push_str(&format!("-{s}\n")),
+                        DiffOp::Insert(s) => out.push_str(&format!("+{s}\n")),
+                        DiffOp::Equal(_) => unreachable!(),
+                    }
+                }
+                for s in &after {
+                    out.push_str(&format!(" {s}\n"));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// One operation in a line-based diff.
+#[derive(Clone, Debug)]
+enum DiffOp {
+    Equal(String),
+    Insert(String),
+    Delete(String),
+}
+
+/// Compute a longest-common-subsequence diff of two line slices.
+fn diff_lines(a: &[&str], b: &[&str]) -> Vec<DiffOp> {
+    let m = a.len();
+    let n = b.len();
+    // dp[i][j] = LCS length of a[..i] and b[..j].
+    let mut dp = vec![vec![0usize; n + 1]; m + 1];
+    for i in 1..=m {
+        for j in 1..=n {
+            if a[i - 1] == b[j - 1] {
+                dp[i][j] = dp[i - 1][j - 1] + 1;
+            } else {
+                dp[i][j] = dp[i - 1][j].max(dp[i][j - 1]);
+            }
+        }
+    }
+    let mut ops = Vec::new();
+    let (mut i, mut j) = (m, n);
+    while i > 0 || j > 0 {
+        if i > 0 && j > 0 && a[i - 1] == b[j - 1] {
+            ops.push(DiffOp::Equal(a[i - 1].to_string()));
+            i -= 1;
+            j -= 1;
+        } else if j > 0 && (i == 0 || dp[i][j - 1] >= dp[i - 1][j]) {
+            ops.push(DiffOp::Insert(b[j - 1].to_string()));
+            j -= 1;
+        } else {
+            ops.push(DiffOp::Delete(a[i - 1].to_string()));
+            i -= 1;
+        }
+    }
+    ops.reverse();
+    ops
 }
 
 fn run_transpile(file: &str) {
