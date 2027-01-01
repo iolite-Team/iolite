@@ -15,6 +15,7 @@ pub mod ast;
 pub mod codegen;
 pub mod diagnostic;
 pub mod expr;
+pub mod format;
 pub mod lexer;
 pub mod parser;
 pub mod span;
@@ -26,6 +27,7 @@ pub use ast::{
     Prop, PropsDecl, ScriptFacet, StyleFacet, TagName, TextChunk, TextNode,
 };
 pub use diagnostic::{Diagnostic, Diagnostics, Severity};
+pub use format::{format_module, format_source};
 pub use parser::Parser;
 pub use span::{Position, Span};
 pub use token::{Token, TokenKind};

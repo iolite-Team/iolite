@@ -44,12 +44,11 @@ class GitignoreTargetTests(unittest.TestCase):
             "No files under target/ should be tracked by git (run `git rm -r --cached target`)",
         )
 
-    def test_target_directory_still_exists_locally_and_is_ignored(self) -> None:
-        # Untracking must not delete the local target/ directory (local builds unaffected).
-        self.assertTrue(
-            (REPO_ROOT / "target").is_dir(),
-            "local target/ directory should remain on disk after untracking",
-        )
+    def test_target_directory_is_ignored(self) -> None:
+        # target/ is a local build directory: a fresh clone legitimately has
+        # none until the first build, so its on-disk existence is not a repo
+        # invariant. The invariant is that git ignores it whether or not it
+        # currently exists locally.
         ignored = subprocess.run(
             ["git", "check-ignore", "-q", "target/"],
             cwd=REPO_ROOT,
