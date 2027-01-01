@@ -23,17 +23,19 @@
 ## Phase 2 — Transpiler MVP
 
 - [x] `.iol` → HTML + CSS + JS for structure, style, state, handlers
-- [ ] Raw HTML/CSS/JS escape blocks
+- [x] Raw HTML/CSS/JS escape blocks (`#html` / `#css` / `#js` passthrough)
 - [x] Benchmark programs (counter, todo, form) with token counts
       published against hand-written HTML + CSS + JS equivalents
 
 ## Phase 3 — Agent tooling
 
-- [ ] `iolite check` with stable, machine-readable diagnostics
-- [ ] LSP support so agents and editors share one parser
+- [x] `iolite check` command with machine-readable `file:line:col` diagnostics
+      (diagnostic schema is still evolving; not yet versioned as a stable contract)
+- [ ] LSP support so agents and editors share one parser (not started)
 - [ ] Spec kept context-window-sized; changes versioned with the grammar
+      (ongoing as the language evolves)
 
 ## Phase 4 — Ecosystem (only if Phase 2 earns it)
 
-- [ ] Component/module conventions, package naming under the org
-- [ ] Examples gallery, each with its token-cost comparison
+- [ ] Component/module conventions, package naming under the org (deferred until Phase 2 semantics settle)
+- [ ] Examples gallery, each with its token-cost comparison (only counter/todo/form benchmarks exist so far)
