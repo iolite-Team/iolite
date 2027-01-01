@@ -1,4 +1,4 @@
-"""Acceptance tests for issue #30: benchmark programs (counter/todo/form).
+"""Acceptance tests for issue #135: publish counter benchmark.
 
 Covers:
 - the three ``examples/<name>/`` pairs (``.iol`` source plus hand-written
@@ -9,7 +9,7 @@ Covers:
   the comparison does and does not prove,
 - the counts are reproducible: re-running ``examples/count_tokens.py``
   regenerates ``TOKENS.md`` byte-for-byte and matches an independent
-  whitespace/word count of the fixtures.
+  source/character/token count of the fixtures.
 
 Run with: /usr/bin/python3 -m pytest -q
 """
@@ -136,7 +136,7 @@ class BenchmarkFixtureTests(unittest.TestCase):
                 self.assertEqual([], errors, "\n".join(errors))
 
 
-class TokenCountsTests(unittest.TestCase):
+class BenchmarkCountsTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.tokens_before = TOKENS_PATH.read_bytes()
@@ -164,32 +164,51 @@ class TokenCountsTests(unittest.TestCase):
             "re-running examples/count_tokens.py must regenerate TOKENS.md byte-for-byte",
         )
 
-    def test_tokens_md_matches_independent_count(self) -> None:
+    def test_benchmark_md_matches_independent_counts(self) -> None:
+        """Each Results row matches an independent line/char/token count."""
         text = TOKENS_PATH.read_text(encoding="utf-8")
         rows = re.findall(
-            r"\|\s*(\w+)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*([+-]?\d+)\s*\|",
+            r"\|\s*(\w+)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*"
+            r"(\d+)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*([+-]?\d+)\s*\|",
             text,
         )
         self.assertEqual(len(rows), len(PAIRS), f"expected {len(PAIRS)} table rows")
         for name in PAIRS:
             iol_text = (EXAMPLES / name / f"{name}.iol").read_text(encoding="utf-8")
             html_text = (EXAMPLES / name / "index.html").read_text(encoding="utf-8")
-            expected_iol = len(iol_text.split())
-            expected_html = len(html_text.split())
+            expected = {
+                "iol_lines": len(iol_text.splitlines()),
+                "iol_chars": len(iol_text),
+                "iol_tokens": len(iol_text.split()),
+                "html_lines": len(html_text.splitlines()),
+                "html_chars": len(html_text),
+                "html_tokens": len(html_text.split()),
+            }
+            expected["token_delta"] = expected["html_tokens"] - expected["iol_tokens"]
             matching = [
                 row
                 for row in rows
                 if row[0] == name
-                and int(row[1]) == expected_iol
-                and int(row[2]) == expected_html
-                and int(row[3]) == expected_html - expected_iol
+                and int(row[1]) == expected["iol_lines"]
+                and int(row[2]) == expected["iol_chars"]
+                and int(row[3]) == expected["iol_tokens"]
+                and int(row[4]) == expected["html_lines"]
+                and int(row[5]) == expected["html_chars"]
+                and int(row[6]) == expected["html_tokens"]
+                and int(row[7]) == expected["token_delta"]
             ]
             with self.subTest(example=name):
-                self.assertTrue(matching, f"no table row for {name} matching {expected_iol}/{expected_html}")
+                self.assertTrue(
+                    matching,
+                    f"no table row for {name} matching {expected}",
+                )
 
     def test_tokens_md_documents_counting_method(self) -> None:
         text = TOKENS_PATH.read_text(encoding="utf-8").lower()
         for needle in (
+            "source count",
+            "character count",
+            "token count",
             "whitespace-delimited",
             "len(text.split())",
             "no network",
