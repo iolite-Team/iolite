@@ -84,6 +84,7 @@ ALLOWED_PATH_PREFIXES = (
     "harness/",
     "editors/",
     "examples/",
+    "python/",
     ".github/",
 )
 
