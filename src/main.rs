@@ -105,17 +105,23 @@ fn run_compile(file: &str) {
     };
 
     let output = transpile(&source);
-    let source_path = Path::new(file);
-    for (extension, contents) in [
-        ("html", output.html.as_str()),
-        ("css", output.css.as_str()),
-        ("js", output.js.as_str()),
-    ] {
-        let dest = source_path.with_extension(extension);
-        if let Err(error) = fs::write(&dest, contents) {
-            eprintln!("error: cannot write {}: {error}", dest.display());
-            process::exit(1);
-        }
+    let path = Path::new(file);
+
+    let html_path = path.with_extension("html");
+    let css_path = path.with_extension("css");
+    let js_path = path.with_extension("js");
+
+    if let Err(error) = fs::write(&html_path, output.html) {
+        eprintln!("error: cannot write {}: {error}", html_path.display());
+        process::exit(1);
+    }
+    if let Err(error) = fs::write(&css_path, output.css) {
+        eprintln!("error: cannot write {}: {error}", css_path.display());
+        process::exit(1);
+    }
+    if let Err(error) = fs::write(&js_path, output.js) {
+        eprintln!("error: cannot write {}: {error}", js_path.display());
+        process::exit(1);
     }
 }
 
