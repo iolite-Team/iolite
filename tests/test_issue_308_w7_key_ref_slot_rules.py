@@ -13,11 +13,18 @@ Run with: /usr/bin/python3 -m pytest -q
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 BIN = REPO_ROOT / "target" / "debug" / "iolite"
+
+# Test sources are written to a temp dir. Prefer /tmp/opencode (repo
+# convention), but fall back to /tmp when /tmp/opencode is not writable.
+_TEST_TMP = Path("/tmp/opencode")
+if not os.access(_TEST_TMP, os.W_OK):
+    _TEST_TMP = Path("/tmp")
 
 
 def iolite_cmd(*args: str) -> list[str]:
@@ -27,7 +34,7 @@ def iolite_cmd(*args: str) -> list[str]:
 
 
 def parse_source(source: str, name: str = "case.iol") -> tuple[int, str, str]:
-    path = Path("/tmp/opencode") / name
+    path = _TEST_TMP / name
     path.write_text(source, encoding="utf-8")
     result = subprocess.run(
         iolite_cmd("parse", str(path)),
