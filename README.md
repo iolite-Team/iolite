@@ -8,12 +8,11 @@ characters and tokens — with no boilerplate, no imports, no file skeletons,
 and no syntax the reader has to decode. A transpiler turns one `.iol` file
 into the three files a browser needs.
 
-> **Status: Phase 0 — design only, grammar sketch frozen.** There is no
-> compiler yet. This repository holds the language's name, principles,
-> draft spec, and the grammar sketch frozen at v0.1.0 in
-> [docs/GRAMMAR.md](docs/GRAMMAR.md) — stable enough for the Phase 1
-> lexer/parser to implement against. Semantics and output shape are
-> still draft, and nothing here runs yet.
+> **Status: Phase 2 (transpiler MVP) — compiler core shipped.** This
+> repository includes a Rust lexer, parser, canonical formatter, and
+> transpiler. The grammar is frozen at v0.1.0 in
+> [docs/GRAMMAR.md](docs/GRAMMAR.md); semantics and output shape are
+> still evolving.
 
 ## Why "Iolite"?
 
@@ -67,6 +66,39 @@ The same app in separate HTML, CSS, and JS files repeats the element names,
 the wiring, and the scaffolding several times over. Iolite states each fact
 once.
 
+## Usage
+
+Build the CLI with Cargo (Rust toolchain required):
+
+```sh
+cargo build
+```
+
+Commands (run with `cargo run -q -- ...` or the built `target/debug/iolite` binary):
+
+```sh
+# Transpile one .iol source to JSON ({html, css, js}) on stdout
+iolite examples/counter/counter.iol
+
+# Parse/validate a source file (exit 0 on success, non-zero with diagnostics)
+iolite parse examples/counter/counter.iol
+iolite check examples/counter/counter.iol
+
+# Build .html, .css, and .js next to the source (alias: compile)
+iolite build examples/counter/counter.iol
+iolite build --debug examples/counter/counter.iol
+
+# Format in place (canonical shape) and echo the result
+iolite fmt examples/counter/counter.iol
+
+# Check formatting without rewriting (exit 1 on drift), or show a diff
+iolite fmt --check examples/counter/counter.iol
+iolite fmt --diff examples/counter/counter.iol
+```
+
+Example sources live in [`examples/`](examples/) (`counter`, `todo`, `form`);
+token-count notes are in [`examples/TOKENS.md`](examples/TOKENS.md).
+
 ## For agents
 
 - Read [docs/GRAMMAR.md](docs/GRAMMAR.md) for the frozen v0.1.0 syntax,
@@ -106,18 +138,20 @@ To use it in VS Code, load the `editors/` directory as a local extension (for ex
 README.md          this file
 CONTRIBUTING.md    roles, branch/commit/PR rules, agent workflow
 CODEOWNERS         maintainers auto-review every PR
-.github/           PR + issue templates (blank issues disabled)
-docs/GRAMMAR.md    frozen v0.1.0 grammar sketch (syntax to implement against)
-docs/SPEC.md       principles, targets, open design questions
-docs/ROADMAP.md    phases from spec to transpiler
-editors/           TextMate grammar, VS Code language manifest, and .iol fixtures
 LICENSE            MIT
+Cargo.toml         Rust crate manifest (compiler core + CLI)
+src/               compiler core and CLI (lexer, parser, formatter, transpiler)
+tests/             Rust and Python tests
+examples/          benchmark programs (counter, todo, form) + token counts
+editors/           TextMate grammar, VS Code language manifest, and .iol fixtures
+docs/              grammar, spec, roadmap, and design/compilation notes
+harness/           Prototype 2 runtime helper layer (JS/TS) and its tests
+.github/           PR + issue templates (blank issues disabled)
 ```
 
-No source code exists yet, by design: the spec comes first, so the
-transpiler implements a language instead of inventing one as it goes.
-The grammar sketch is now frozen (GRAMMAR.md v0.1.0); the lexer/parser
-is the next roadmap phase.
+The language spec came first; the compiler now implements the frozen
+v0.1.0 grammar sketch in [docs/GRAMMAR.md](docs/GRAMMAR.md). See
+[docs/ROADMAP.md](docs/ROADMAP.md) for phase status and next work.
 
 ## License
 
