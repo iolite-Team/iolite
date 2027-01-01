@@ -13,6 +13,7 @@
 
 pub mod ast;
 pub mod codegen;
+pub mod debug;
 pub mod diagnostic;
 pub mod expr;
 pub mod format;
