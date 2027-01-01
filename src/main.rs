@@ -3,7 +3,7 @@
 //! A thin wrapper around the compiler core. `iolite <file.iol>` transpiles one
 //! source into JSON `{html, css, js}`; `iolite compile <file.iol>` writes the
 //! `.html`/`.css`/`.js` files next to the source (docs/COMPILATION.md);
-//! `parse`/`check` validate it.
+//! `parse`/`check` validate it; `fmt` prints the canonical formatted source.
 //! No external dependencies: the core and CLI are pure std.
 
 use std::env;
@@ -11,7 +11,7 @@ use std::fs;
 use std::path::Path;
 use std::process;
 
-use iolite::{parse, transpile, Diagnostic, Severity};
+use iolite::{format_source, parse, transpile, Diagnostic, Severity};
 
 fn main() {
     let args: Vec<String> = env::args().collect();
@@ -23,7 +23,10 @@ fn main() {
         [_, cmd, file] if cmd == "compile" => {
             run_compile(file);
         }
-        [_, cmd] if cmd == "parse" || cmd == "check" || cmd == "compile" => {
+        [_, cmd, file] if cmd == "fmt" || cmd == "format" => {
+            run_format(file);
+        }
+        [_, cmd] if cmd == "parse" || cmd == "check" || cmd == "compile" || cmd == "fmt" || cmd == "format" => {
             eprintln!("usage: iolite {cmd} <file.iol>");
             process::exit(2);
         }
@@ -35,6 +38,7 @@ fn main() {
             eprintln!("       iolite parse <file.iol>");
             eprintln!("       iolite check <file.iol>");
             eprintln!("       iolite compile <file.iol>");
+            eprintln!("       iolite fmt <file.iol>");
             process::exit(2);
         }
     }
@@ -71,6 +75,30 @@ fn format_diagnostic(file: &str, diagnostic: &Diagnostic) -> String {
         diagnostic.span.start.column,
         diagnostic.message
     )
+}
+
+/// `iolite fmt <file.iol>`: parse and print the canonical formatted source
+/// to stdout. The formatter has no alternate modes and is idempotent.
+fn run_format(file: &str) {
+    let source = match fs::read_to_string(file) {
+        Ok(source) => source,
+        Err(error) => {
+            eprintln!("error: cannot read {file}: {error}");
+            process::exit(1);
+        }
+    };
+
+    match format_source(&source) {
+        Ok(formatted) => {
+            print!("{formatted}");
+        }
+        Err(diagnostics) => {
+            for diagnostic in &diagnostics {
+                eprintln!("{}", format_diagnostic(file, diagnostic));
+            }
+            process::exit(1);
+        }
+    }
 }
 
 fn run_transpile(file: &str) {
