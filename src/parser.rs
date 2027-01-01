@@ -2935,4 +2935,526 @@ import { theme } from \"./theme.iol#css\"\n\
             }
         }
     }
+
+    // ------------------------------------------------------------------
+    // Conformance fixtures: valid and invalid programs covering every
+    // GRAMMAR.md v0.1.0 clause (§1–§10). Each test is named after the
+    // clause it covers, so `cargo test` output doubles as a coverage
+    // report of which grammar clauses the suite exercises.
+    //
+    // Valid fixtures assert a clean parse (no error diagnostics).
+    // Invalid fixtures assert at least one positioned error diagnostic,
+    // per §10: well-formedness failures must be diagnostics, not silent
+    // acceptance.
+    // ------------------------------------------------------------------
+
+    // ---- §1 File structure: fixed facet order and module kinds ----
+
+    #[test]
+    fn section_1_full_module_fixed_facet_order_derives_markup() {
+        let src = "import \"./base.css#css\"\n\n\
+                   props title = \"Counter\"\n\n\
+                   <h1>{title}\n\
+                   <p>Count: {count}\n\
+                   <button onclick={() => count++}>+1\n\n\
+                   <style>\n\
+                     button { padding: .5rem 1rem; }\n\
+                   </style>\n\n\
+                   <script>\n\
+                     let count = state(0)\n\
+                   </script>\n";
+        let m = parse_ok(src);
+        assert_eq!(m.kind, Some(ModuleKind::Markup));
+        assert_eq!(m.imports.len(), 1);
+        assert_eq!(m.imports[0].source, "./base.css#css");
+        assert_eq!(m.props.as_ref().unwrap().props[0].name.name, "title");
+        assert_eq!(m.nodes().len(), 3);
+        assert!(m.style.is_some());
+        assert!(m.script.is_some());
+    }
+
+    #[test]
+    fn section_1_utility_module_is_script_facet_only() {
+        let src = "<script>\n  export let count = state(0)\n  export const doubled = derived(() => count * 2)\n</script>\n";
+        let m = parse_ok(src);
+        assert_eq!(m.kind, Some(ModuleKind::Utility));
+        assert!(m.markup.is_none());
+        assert!(m.style.is_none());
+        assert!(m.script.is_some());
+    }
+
+    #[test]
+    fn section_1_style_only_module_derives_style_only_kind() {
+        let src = "import \"./base.css#css\"\n<style>\n.a { color: red; }\n</style>\n";
+        let m = parse_ok(src);
+        assert_eq!(m.kind, Some(ModuleKind::StyleOnly));
+        assert!(m.markup.is_none());
+        assert!(m.props.is_none());
+        assert!(m.script.is_none());
+    }
+
+    #[test]
+    fn section_1_markup_only_without_props_parses() {
+        // §4: props is optional; omit it instead of a bare `props` line.
+        let src = "<p>Hello\n";
+        let m = parse_ok(src);
+        assert_eq!(m.kind, Some(ModuleKind::Markup));
+        assert_eq!(m.nodes().len(), 1);
+        assert!(m.props.is_none());
+    }
+
+    // ---- §2 Lexical rules: encoding, comments, strings, indentation ----
+
+    #[test]
+    fn section_2_leading_bom_is_stripped() {
+        let src = "\u{feff}<p>hi\n";
+        let m = parse_ok(src);
+        assert_eq!(m.kind, Some(ModuleKind::Markup));
+    }
+
+    #[test]
+    fn section_2_crlf_line_endings_are_accepted() {
+        let src = "<p>hi\r\n<style>\r\na {}\r\n</style>\r\n";
+        let m = parse_ok(src);
+        assert_eq!(m.kind, Some(ModuleKind::Markup));
+        assert!(m.style.is_some());
+    }
+
+    #[test]
+    fn section_2_final_newline_is_optional() {
+        for src in ["<p>hi", "<p>hi\n"] {
+            let m = parse_ok(src);
+            assert_eq!(m.kind, Some(ModuleKind::Markup));
+        }
+    }
+
+    #[test]
+    fn section_2_comments_and_blank_lines_are_trivia() {
+        let src = "// prologue comment\n\n<p>\n  // nested comment\n  <span>b\n";
+        let m = parse_ok(src);
+        assert_eq!(m.kind, Some(ModuleKind::Markup));
+        let p = match &m.nodes()[0] {
+            MarkupNode::Element(e) => e,
+            _ => panic!("expected element"),
+        };
+        assert_eq!(p.children.len(), 1);
+    }
+
+    #[test]
+    fn section_2_single_and_double_quoted_strings() {
+        let src = "import './base.css#css'\n\
+                   <div class=\"a\" data-id='b'>\n";
+        let m = parse_ok(src);
+        assert_eq!(m.imports[0].source, "./base.css#css");
+        let el = match &m.nodes()[0] {
+            MarkupNode::Element(e) => e,
+            _ => panic!("expected element"),
+        };
+        let names: Vec<&str> = el
+            .attributes
+            .iter()
+            .filter_map(|a| match a {
+                Attribute::Regular { name, .. } => Some(name.name.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(names, vec!["class", "data-id"]);
+    }
+
+    #[test]
+    fn section_2_arrow_in_braces_does_not_end_the_tag() {
+        let src = "<button onclick={() => count = 0}>Reset\n";
+        let m = parse_ok(src);
+        let el = match &m.nodes()[0] {
+            MarkupNode::Element(e) => e,
+            _ => panic!("expected element"),
+        };
+        let handler = el
+            .attributes
+            .iter()
+            .find_map(|a| match a {
+                Attribute::Regular { name, value, .. }
+                    if name.name == "onclick" =>
+                {
+                    value.clone()
+                }
+                _ => None,
+            })
+            .unwrap();
+        match handler {
+            AttributeValue::Expr(e) => assert_eq!(e.raw, "() => count = 0"),
+            other => panic!("expected expression attr, got {other:?}"),
+        }
+    }
+
+    // ---- §3 Imports: all v0.1.0 forms ----
+
+    #[test]
+    fn section_3_side_effect_import_with_optional_semicolon() {
+        let src = "import \"./x\";\n<p>y\n";
+        let m = parse_ok(src);
+        assert_eq!(m.imports.len(), 1);
+        assert!(matches!(m.imports[0].clause, ImportClause::SideEffect));
+        assert_eq!(m.imports[0].source, "./x");
+    }
+
+    #[test]
+    fn section_3_default_and_named_import_with_facet_selector() {
+        let src = "import D, { e as ee } from \"./m.iol#js\"\n<p>x\n";
+        let m = parse_ok(src);
+        assert_eq!(m.imports[0].source, "./m.iol#js");
+        match &m.imports[0].clause {
+            ImportClause::DefaultAndNamed(_, specs) => {
+                assert_eq!(specs[0].imported.name, "e");
+                assert_eq!(specs[0].local.name, "ee");
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+
+    // ---- §4 Props declaration: at least one prop, defaults ----
+
+    #[test]
+    fn section_4_required_and_default_props() {
+        let src = "props title, count = 0\n<p>{title}{count}\n";
+        let m = parse_ok(src);
+        let props = &m.props.as_ref().unwrap().props;
+        assert_eq!(props.len(), 2);
+        assert!(props[0].default.is_none());
+        assert_eq!(props[1].name.name, "count");
+        assert_eq!(props[1].default.as_ref().unwrap().raw, "0");
+    }
+
+    #[test]
+    fn section_4_bare_props_line_is_a_parse_error() {
+        // §4 / §13: a bare `props` line is a parse error — omit it instead.
+        let errs = parse_err("props\n<p>x\n");
+        assert!(
+            errs.iter().any(|d| d.message.contains("prop name")),
+            "bare `props` must be rejected, got: {errs:?}"
+        );
+    }
+
+    // ---- §5 Markup: elements, attributes, text, directives ----
+
+    #[test]
+    fn section_5_html_and_component_elements() {
+        let src = "<div id=\"a\">\n<Comp key={k}>\n  <span>x\n";
+        let m = parse_ok(src);
+        assert_eq!(m.nodes().len(), 2);
+        match &m.nodes()[0] {
+            MarkupNode::Element(e) => assert_eq!(e.name, TagName::Html("div".into())),
+            _ => panic!("expected div"),
+        }
+        match &m.nodes()[1] {
+            MarkupNode::Element(e) => assert_eq!(e.name, TagName::Component("Comp".into())),
+            _ => panic!("expected Comp"),
+        }
+    }
+
+    #[test]
+    fn section_5_attribute_forms_boolean_string_expr_spread() {
+        let src = "<input type=\"text\" disabled value={x} {...props}>\n";
+        let m = parse_ok(src);
+        let el = match &m.nodes()[0] {
+            MarkupNode::Element(e) => e,
+            _ => panic!("expected element"),
+        };
+        let names: Vec<&str> = el
+            .attributes
+            .iter()
+            .filter_map(|a| match a {
+                Attribute::Regular { name, .. } => Some(name.name.as_str()),
+                Attribute::Spread { .. } => None,
+            })
+            .collect();
+        assert_eq!(names, vec!["type", "disabled", "value"]);
+        assert!(
+            el.attributes
+                .iter()
+                .any(|a| matches!(a, Attribute::Spread { .. }))
+        );
+    }
+
+    #[test]
+    fn section_5_inline_content_and_interpolation() {
+        let src = "<p>Count: {count}\n";
+        let m = parse_ok(src);
+        let el = match &m.nodes()[0] {
+            MarkupNode::Element(e) => e,
+            _ => panic!("expected element"),
+        };
+        assert_eq!(el.inline.len(), 2);
+        match &el.inline[0] {
+            TextChunk::Text { value, .. } => assert_eq!(value, "Count: "),
+            _ => panic!("expected text"),
+        }
+        match &el.inline[1] {
+            TextChunk::Interpolation { expr, .. } => assert_eq!(expr.raw, "count"),
+            _ => panic!("expected interpolation"),
+        }
+    }
+
+    #[test]
+    fn section_5_interpolation_only_line_is_a_child_node() {
+        let src = "{count + 1}\n";
+        let m = parse_ok(src);
+        assert!(matches!(m.nodes()[0], MarkupNode::Text(_)));
+    }
+
+    #[test]
+    fn section_5_block_form_mixed_content() {
+        // §5.4: mixed content uses the block form, never a one-line mixture.
+        let src = "<p>\n  Hello\n  <b>world\n  !\n";
+        let m = parse_ok(src);
+        let p = match &m.nodes()[0] {
+            MarkupNode::Element(e) => e,
+            _ => panic!("expected element"),
+        };
+        assert_eq!(p.children.len(), 3);
+        assert!(p.inline.is_empty());
+    }
+
+    #[test]
+    fn section_5_void_element_takes_no_content() {
+        let src = "<br>\n<hr>\n<img src=\"x\">\n";
+        let m = parse_ok(src);
+        assert_eq!(m.nodes().len(), 3);
+        for node in m.nodes() {
+            match node {
+                MarkupNode::Element(e) => assert!(e.void),
+                _ => panic!("expected element"),
+            }
+        }
+    }
+
+    #[test]
+    fn section_6_components_and_slot_syntax() {
+        // §6: a capitalised tag is a component usage; a direct child carrying
+        // `slot="name"` is assigned to a named slot; `<slot>` and
+        // `<slot name="...">` are outlets whose inline content is fallback.
+        let src = "<Layout>\n  <slot>Fallback\n  <slot name=\"header\">Head\n\
+                   <TodoItem key={item.id} item={item}>\n  <span slot=\"label\">{item.text}\n";
+        let m = parse_ok(src);
+        assert_eq!(m.nodes().len(), 2);
+        match &m.nodes()[0] {
+            MarkupNode::Element(e) => assert_eq!(e.name, TagName::Component("Layout".into())),
+            _ => panic!("expected Layout"),
+        }
+        let layout = match &m.nodes()[0] {
+            MarkupNode::Element(e) => e,
+            _ => panic!("expected Layout"),
+        };
+        assert_eq!(layout.children.len(), 2);
+        assert_eq!(layout.children[0].span().start.line, 2);
+        match &m.nodes()[1] {
+            MarkupNode::Element(e) => assert_eq!(e.name, TagName::Component("TodoItem".into())),
+            _ => panic!("expected TodoItem"),
+        }
+        let todo = match &m.nodes()[1] {
+            MarkupNode::Element(e) => e,
+            _ => panic!("expected TodoItem"),
+        };
+        let span_el = match &todo.children[0] {
+            MarkupNode::Element(e) => e,
+            _ => panic!("expected span"),
+        };
+        assert_eq!(span_el.name, TagName::Html("span".into()));
+        let slot_attr = span_el
+            .attributes
+            .iter()
+            .find(|a| matches!(a, Attribute::Regular { name, .. } if name.name == "slot"))
+            .unwrap();
+        match slot_attr {
+            Attribute::Regular { value, .. } => match value {
+                Some(AttributeValue::String { value, .. }) => assert_eq!(value, "label"),
+                other => panic!("expected slot string, got {other:?}"),
+            },
+            _ => panic!("expected regular attribute"),
+        }
+    }
+
+    #[test]
+    fn section_5_if_else_and_for_directives() {
+        let src = "#if items.length == 0\n  <p>No items\n#else\n  <p>{items.length} items\n\
+                   #for item, idx in items\n  <li key={item.id}>{item.text}\n";
+        let m = parse_ok(src);
+        assert_eq!(m.nodes().len(), 2);
+        match &m.nodes()[0] {
+            MarkupNode::If(i) => {
+                assert_eq!(i.expr.raw, "items.length == 0");
+                assert_eq!(i.then_block.len(), 1);
+                assert!(i.else_block.is_some());
+                assert_eq!(i.else_block.as_ref().unwrap().len(), 1);
+            }
+            _ => panic!("expected #if"),
+        }
+        match &m.nodes()[1] {
+            MarkupNode::For(f) => {
+                assert_eq!(f.item.name, "item");
+                assert_eq!(f.index.as_ref().unwrap().name, "idx");
+                assert_eq!(f.iterable.raw, "items");
+                assert_eq!(f.body.len(), 1);
+            }
+            _ => panic!("expected #for"),
+        }
+    }
+
+    #[test]
+    fn section_5_html_directive_inline_form() {
+        let src = "#html markup\n";
+        let m = parse_ok(src);
+        assert!(matches!(m.nodes()[0], MarkupNode::Html(_)));
+    }
+
+    #[test]
+    fn section_5_raw_escape_blocks_html_css_js() {
+        let src = "#html\n  <div class=\"raw\">&amp;</div>\n\
+                   #css\n  .a { color: red; }\n\
+                   #js\n  let x = 1\n";
+        let m = parse_ok(src);
+        assert_eq!(m.nodes().len(), 3);
+        match &m.nodes()[0] {
+            MarkupNode::RawEscape(r) => {
+                assert_eq!(r.target, RawEscapeTarget::Html);
+                assert_eq!(r.content, "<div class=\"raw\">&amp;</div>");
+            }
+            _ => panic!("expected html raw escape"),
+        }
+        match &m.nodes()[1] {
+            MarkupNode::RawEscape(r) => {
+                assert_eq!(r.target, RawEscapeTarget::Css);
+                assert_eq!(r.content, ".a { color: red; }");
+            }
+            _ => panic!("expected css raw escape"),
+        }
+        match &m.nodes()[2] {
+            MarkupNode::RawEscape(r) => {
+                assert_eq!(r.target, RawEscapeTarget::Js);
+                assert_eq!(r.content, "let x = 1");
+            }
+            _ => panic!("expected js raw escape"),
+        }
+    }
+
+    // ---- §7 Style facet: raw CSS, verbatim, tolerant closer ----
+
+    #[test]
+    fn section_7_style_facet_is_verbatim_css() {
+        let src = "<style>\na { color: red; }\n</style>\n";
+        let m = parse_ok(src);
+        let style = m.style.unwrap();
+        assert_eq!(style.content, "a { color: red; }\n");
+        assert!(m.script.is_none());
+    }
+
+    #[test]
+    fn section_7_style_facet_closer_tolerates_indentation_and_trailing_spaces() {
+        // §7: the closer may have optional leading indentation and trailing spaces.
+        let src = "<style>\n.a {}\n  </style>   \n";
+        let m = parse_ok(src);
+        let style = m.style.unwrap();
+        assert_eq!(style.content, ".a {}\n");
+        assert!(style.close_span.is_some());
+    }
+
+    // ---- §8 Script facet: reactive declarations are ordinary JS ----
+
+    #[test]
+    fn section_8_script_facet_state_derived_ref_effect() {
+        let src = "<script>\n  let count = state(0)\n  const doubled = derived(() => count * 2)\n  const r = ref()\n  effect(() => { document.title = \"x\" })\n</script>\n";
+        let m = parse_ok(src);
+        assert_eq!(m.kind, Some(ModuleKind::Utility));
+        let js = m.script.as_ref().unwrap();
+        assert!(js.content.contains("let count = state(0)"));
+        assert!(js.content.contains("derived(() => count * 2)"));
+        assert!(js.content.contains("ref()"));
+        assert!(js.content.contains("effect("));
+    }
+
+    // ------------------------------------------------------------------
+    // Invalid programs: §10 well-formedness and syntax errors must be
+    // positioned diagnostics, not silent acceptance.
+    // ------------------------------------------------------------------
+
+    #[test]
+    fn section_5_if_without_condition_is_error() {
+        let errs = parse_err("#if\n  <p>1\n");
+        assert!(
+            errs.iter().any(|d| d.message.contains("condition expression")),
+            "expected `#if` condition error, got: {errs:?}"
+        );
+    }
+
+    #[test]
+    fn section_5_for_without_in_is_error() {
+        let errs = parse_err("#for item xs\n  <p>1\n");
+        assert!(
+            errs.iter().any(|d| d.message.contains("expected `in`")),
+            "expected `#for` `in` error, got: {errs:?}"
+        );
+    }
+
+    #[test]
+    fn section_5_for_without_iterable_is_error() {
+        let errs = parse_err("#for item in\n  <p>1\n");
+        assert!(
+            errs.iter().any(|d| d.message.contains("iterable expression")),
+            "expected `#for` iterable error, got: {errs:?}"
+        );
+    }
+
+    #[test]
+    fn section_5_else_with_expression_is_error() {
+        let errs = parse_err("#if a\n  <p>1\n#else b\n  <p>2\n");
+        assert!(
+            errs.iter().any(|d| d.message.contains("takes no expression")),
+            "expected `#else` error, got: {errs:?}"
+        );
+    }
+
+    #[test]
+    fn section_5_unknown_directive_is_error() {
+        let errs = parse_err("#todo x\n  <p>1\n");
+        assert!(
+            errs.iter().any(|d| d.message.contains("unknown directive")),
+            "expected unknown-directive error, got: {errs:?}"
+        );
+    }
+
+    #[test]
+    fn section_5_html_inline_takes_no_block_is_error() {
+        let errs = parse_err("#html markup\n  <div>x\n");
+        assert!(
+            errs.iter().any(|d| d.message.contains("takes no child block")),
+            "expected `#html` block error, got: {errs:?}"
+        );
+    }
+
+    #[test]
+    fn section_5_unquoted_attribute_value_is_error() {
+        let errs = parse_err("<div id=foo>x\n");
+        assert!(
+            errs.iter().any(|d| d.message.contains("unquoted attribute")),
+            "expected unquoted-attribute error, got: {errs:?}"
+        );
+    }
+
+    #[test]
+    fn section_5_element_inline_and_block_is_error() {
+        let errs = parse_err("<p>text\n  <span>x\n");
+        assert!(
+            errs.iter().any(|d| d.message.contains("cannot have both inline content")),
+            "expected inline+block error, got: {errs:?}"
+        );
+    }
+
+    #[test]
+    fn section_5_style_script_in_markup_is_error() {
+        let errs = parse_err("<div>\n  <style>\n</style>\n");
+        assert!(
+            errs.iter().any(|d| d.message.contains("top-level facet")),
+            "expected misplaced-facet error, got: {errs:?}"
+        );
+    }
 }
