@@ -70,8 +70,10 @@ once.
 ## For agents
 
 - Read [docs/GRAMMAR.md](docs/GRAMMAR.md) for the frozen v0.1.0 syntax,
-  and [docs/SPEC.md](docs/SPEC.md) for the principles behind it — both
-  are kept short enough to fit in a context window whole.
+  [docs/SPEC.md](docs/SPEC.md) for the principles behind it, and
+  [docs/COMPILATION.md](docs/COMPILATION.md) for the `.iol` file mapping to
+  HTML, CSS, and JS outputs — all kept short enough to fit in a context window
+  whole.
 - Trust the formatter's shape over your habits: prefer the shortest form
   that a human could still read at a glance.
 - Never emit boilerplate "for safety" — if the spec says the transpiler
@@ -107,6 +109,7 @@ README.md          this file
 CONTRIBUTING.md    roles, branch/commit/PR rules, agent workflow
 CODEOWNERS         maintainers auto-review every PR
 .github/           PR + issue templates (blank issues disabled)
+docs/COMPILATION.md .iol file mapping to HTML, CSS, and JS outputs
 docs/GRAMMAR.md    frozen v0.1.0 grammar sketch (syntax to implement against)
 docs/SPEC.md       principles, targets, open design questions
 docs/ROADMAP.md    phases from spec to transpiler
