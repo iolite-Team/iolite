@@ -6,6 +6,9 @@ against. Introduced by issue #19; merging that change is the reviewer
 confirmation that no breaking changes to this syntax are expected for
 v0.1.0 (see §13 for the change procedure if that expectation ever fails).
 
+Coverage record for this grammar (what the Phase 1 lexer/parser cover,
+and what is rejected): `docs/GRAMMAR_COVERAGE.md`.
+
 Scope of the freeze is **syntax only**: lexical rules, facet structure,
 and the constructs below. Runtime semantics, emitted HTML/CSS/JS shape,
 CLI/LSP contracts, the human-expanded presentation form, and the final

@@ -1,0 +1,135 @@
+{
+  "bad-tag-name.iol": [
+    {
+      "line": 1,
+      "column": 2,
+      "message": "tag name must start with a lowercase HTML name or an uppercase component name"
+    }
+  ],
+  "bare-props.iol": [
+    {
+      "line": 1,
+      "column": 1,
+      "message": "a bare `props` declaration is not allowed"
+    }
+  ],
+  "closing-tag.iol": [
+    {
+      "line": 2,
+      "column": 1,
+      "message": "closing tags are not allowed in markup"
+    }
+  ],
+  "duplicate-attribute.iol": [
+    {
+      "line": 1,
+      "column": 10,
+      "message": "duplicate attribute `x` on element"
+    }
+  ],
+  "if-without-block.iol": [
+    {
+      "line": 3,
+      "column": 1,
+      "message": "#if requires a non-empty indented child block"
+    }
+  ],
+  "import-after-markup.iol": [
+    {
+      "line": 2,
+      "column": 1,
+      "message": "imports and `props` must appear before markup"
+    }
+  ],
+  "namespace-import.iol": [
+    {
+      "line": 1,
+      "column": 8,
+      "message": "namespace imports (`import * as \u2026`) are not supported"
+    }
+  ],
+  "props-after-markup.iol": [
+    {
+      "line": 2,
+      "column": 1,
+      "message": "imports and `props` must appear before markup"
+    }
+  ],
+  "self-closing-tag.iol": [
+    {
+      "line": 1,
+      "column": 9,
+      "message": "self-closing tags (`<x/>`) do not exist"
+    }
+  ],
+  "tab-indent.iol": [
+    {
+      "line": 2,
+      "column": 1,
+      "message": "tabs are not allowed in markup indentation"
+    }
+  ],
+  "unclosed-script.iol": [
+    {
+      "line": 1,
+      "column": 1,
+      "message": "unclosed `<script>` facet"
+    }
+  ],
+  "unclosed-style.iol": [
+    {
+      "line": 1,
+      "column": 1,
+      "message": "unclosed `<style>` facet"
+    }
+  ],
+  "unknown-directive.iol": [
+    {
+      "line": 1,
+      "column": 1,
+      "message": "unknown directive `#foo`"
+    }
+  ],
+  "unquoted-attr-value.iol": [
+    {
+      "line": 1,
+      "column": 6,
+      "message": "unquoted attribute values are not allowed"
+    }
+  ],
+  "unterminated-attr-string.iol": [
+    {
+      "line": 1,
+      "column": 6,
+      "message": "unterminated string in attribute value"
+    }
+  ],
+  "unterminated-block-comment.iol": [
+    {
+      "line": 1,
+      "column": 1,
+      "message": "unterminated block comment"
+    }
+  ],
+  "unterminated-interpolation.iol": [
+    {
+      "line": 1,
+      "column": 4,
+      "message": "unterminated interpolation: missing `}`"
+    }
+  ],
+  "unterminated-prop-string.iol": [
+    {
+      "line": 1,
+      "column": 15,
+      "message": "unterminated string literal: missing closing \""
+    }
+  ],
+  "unterminated-template-prop.iol": [
+    {
+      "line": 1,
+      "column": 11,
+      "message": "unterminated template literal: missing closing backtick"
+    }
+  ]
+}

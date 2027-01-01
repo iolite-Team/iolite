@@ -295,6 +295,9 @@ pub fn logical_line_end(src: &str, from: usize) -> usize {
         match walker.state {
             State::Code if depth_zero && (c == '\n' || c == '\r') => return idx,
             State::LineComment if c == '\n' => return idx,
+            // A raw newline inside a string literal is not allowed (§2), so
+            // an unterminated string ends the logical line here.
+            State::String(_) if c == '\n' || c == '\r' => return idx,
             _ => {}
         }
         walker.step();

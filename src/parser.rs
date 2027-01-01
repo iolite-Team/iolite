@@ -76,9 +76,10 @@ impl<'a> Parser<'a> {
         let mut imports: Vec<ImportDecl> = Vec::new();
         let mut props: Option<PropsDecl> = None;
         let mut in_block_comment = false;
+        let mut block_comment_start: Option<usize> = None;
 
         loop {
-            self.skip_prologue_trivia(&mut in_block_comment);
+            self.skip_prologue_trivia(&mut in_block_comment, &mut block_comment_start);
             if self.idx >= self.lines.len() {
                 break;
             }
@@ -100,6 +101,16 @@ impl<'a> Parser<'a> {
                 }
             } else {
                 break;
+            }
+        }
+
+        // A `/* … */` block comment that never closes is a lexer-level
+        // error (GRAMMAR.md §2).
+        if in_block_comment {
+            if let Some(offset) = block_comment_start {
+                let pos = self.offset_position(offset);
+                self.diags
+                    .error(Span::point(pos), "unterminated block comment");
             }
         }
 
@@ -152,11 +163,19 @@ impl<'a> Parser<'a> {
                 }
                 _ => {
                     let span = self.span_of(line, line.indent_bytes, line.text.len());
-                    self.diags.error(
-                        span,
-                        "unexpected content after markup/facets: imports, props, markup and \
-                         facets have a fixed order",
-                    );
+                    if is_import_line(line.content()) || is_props_line(line.content()) {
+                        self.diags.error(
+                            span,
+                            "imports and `props` must appear before markup; the module order \
+                             is fixed: imports, props, markup, style, script",
+                        );
+                    } else {
+                        self.diags.error(
+                            span,
+                            "unexpected content after markup/facets: imports, props, markup and \
+                             facets have a fixed order",
+                        );
+                    }
                     self.idx += 1;
                 }
             }
@@ -267,7 +286,7 @@ impl<'a> Parser<'a> {
     }
 
     /// Skip blank/`//` lines and `/* … */` block-comment lines in the prologue.
-    fn skip_prologue_trivia(&mut self, in_block: &mut bool) {
+    fn skip_prologue_trivia(&mut self, in_block: &mut bool, block_start: &mut Option<usize>) {
         while self.idx < self.lines.len() {
             let line = self.lines[self.idx];
             let trimmed = line.text.trim();
@@ -286,6 +305,10 @@ impl<'a> Parser<'a> {
                 self.idx += 1;
                 if !trimmed.contains("*/") {
                     *in_block = true;
+                    if block_start.is_none() {
+                        let lead = line.text.len() - line.text.trim_start().len();
+                        *block_start = Some(line.start + lead);
+                    }
                 }
                 continue;
             }
@@ -571,6 +594,20 @@ impl<'a> Parser<'a> {
         let after_kw = kw_start + "props".len();
         let list_region = &self.src[after_kw..region_end];
         let list_base = after_kw; // absolute offset of list_region byte 0
+
+        // A bare `props` line is a parse error (GRAMMAR.md §4): the
+        // declaration requires at least one prop.
+        if list_region.trim().is_empty() {
+            self.diags.error(
+                Span::new(kw_pos, self.offset_position(region_end)),
+                "a bare `props` declaration is not allowed: at least one prop is required",
+            );
+            return PropsDecl {
+                props: Vec::new(),
+                span: Span::new(kw_pos, self.offset_position(region_end)),
+            };
+        }
+
         let commas = expr::top_level_commas(list_region);
 
         let mut segments: Vec<(usize, usize)> = Vec::new();
@@ -667,6 +704,18 @@ impl<'a> Parser<'a> {
                         );
                     } else {
                         let raw = self.src[expr_start..expr_end].trim().to_string();
+                        // The default is a host JS expression; lex it so
+                        // lexical errors (an unterminated string literal,
+                        // for example) become positioned diagnostics.
+                        let base_pos = self.offset_position(expr_start);
+                        let mut lexer = Lexer::at(&raw, base_pos);
+                        loop {
+                            let t = lexer.next_token();
+                            if t.kind == TokenKind::Eof {
+                                break;
+                            }
+                        }
+                        self.diags.extend(lexer.diagnostics);
                         let span = Span::new(
                             self.offset_position(expr_start),
                             self.offset_position(expr_end),
@@ -762,6 +811,13 @@ impl<'a> Parser<'a> {
 
             // A column-0 facet opener hands control back to the module parser.
             if indent == 0 && line.indent == 0 && facet_opener(line).is_some() {
+                break;
+            }
+            // A column-0 import/props line belongs to the prologue (fixed
+            // module order); stop so the module parser can report it.
+            if indent == 0 && line.indent == 0
+                && (is_import_line(line.content()) || is_props_line(line.content()))
+            {
                 break;
             }
             if line.indent < indent {
@@ -2497,6 +2553,61 @@ import { theme } from \"./theme.iol#css\"\n\
                 .collect();
             assert!(errors.is_empty(), "README block {i}: {errors:?}");
         }
+    }
+
+    #[test]
+    fn props_after_markup_is_an_order_error() {
+        let diags = parse_err("<p>hi\nprops b = 2\n");
+        assert!(
+            diags
+                .iter()
+                .any(|d| d.message.contains("imports and `props` must appear before markup")),
+            "expected an order violation, got {diags:?}"
+        );
+    }
+
+    #[test]
+    fn bare_props_is_rejected() {
+        let diags = parse_err("props\n<p>hi\n");
+        assert!(
+            diags
+                .iter()
+                .any(|d| d.message.contains("a bare `props` declaration is not allowed")),
+            "expected a bare `props` error, got {diags:?}"
+        );
+    }
+
+    #[test]
+    fn unterminated_block_comment_in_prologue_is_reported() {
+        let diags = parse_err("/* oops\n<style>\na{}\n</style>\n");
+        assert!(
+            diags
+                .iter()
+                .any(|d| d.message.contains("unterminated block comment")),
+            "expected an unterminated block comment, got {diags:?}"
+        );
+    }
+
+    #[test]
+    fn unterminated_string_in_prop_default_is_reported_at_its_position() {
+        let diags = parse_err("props title = \"Counter\n<p>hi\n");
+        let d = diags
+            .iter()
+            .find(|d| d.message.contains("unterminated string literal"))
+            .expect("expected an unterminated string literal diagnostic");
+        assert_eq!(d.line(), 1);
+        assert_eq!(d.column(), 15);
+    }
+
+    #[test]
+    fn props_logical_line_ends_at_unterminated_string_so_markup_survives() {
+        let (module, diags) = crate::parse_recovering("props title = \"Counter\n<p>hi\n");
+        let errors: Vec<_> = diags
+            .iter()
+            .filter(|d| d.severity == crate::diagnostic::Severity::Error)
+            .collect();
+        assert_eq!(errors.len(), 1, "expected only the string error, got {errors:?}");
+        assert!(module.markup.is_some(), "markup after the broken props line must survive");
     }
 
     fn extract_iolite_blocks(doc: &str) -> Vec<String> {
