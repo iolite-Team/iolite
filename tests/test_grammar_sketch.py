@@ -1,4 +1,4 @@
-"""Acceptance tests for the frozen grammar sketch (issue #16).
+"""Acceptance tests for the frozen grammar sketch (issue #19).
 
 The deliverable is docs/GRAMMAR.md: a stable, documented syntax sketch
 frozen at v0.1.0, complete enough for Phase 1 (lexer/parser) work to
@@ -45,6 +45,29 @@ class GrammarSketchTests(unittest.TestCase):
         self.assertIn("reviewer", self.text.lower())
         self.assertIn("no breaking changes to this syntax are expected", self.text)
 
+    def test_review_recorded(self) -> None:
+        # The issue's first acceptance criterion: the sketch is reviewed.
+        self.assertIn("Review record", self.text)
+        self.assertIn("stable for\nPhase 1 (lexer/parser) implementation", self.text)
+
+    def test_review_record_dated_and_frozen(self) -> None:
+        # Acceptance criterion #1: the sketch is reviewed and marked frozen;
+        # the review record is dated and states the freeze decision for v0.1.0.
+        self.assertIn("reviewed (2026-12-31) and marked frozen for v0.1.0", self.text)
+        self.assertIn("no syntax change expected", self.text)
+
+    def test_no_unfinished_syntax_decisions_block_implementation(self) -> None:
+        # Acceptance criterion #2: the sketch is stable enough that a Phase 1
+        # lexer/parser can be implemented against it without breaking changes,
+        # so no unfinished markers (TBD/TODO/XXX/FIXME) may remain in it.
+        for marker in ("TBD", "TODO", "XXX", "FIXME"):
+            with self.subTest(marker=marker):
+                self.assertNotIn(marker, self.text)
+        self.assertIn("No placeholder or open", self.text)
+        self.assertIn("syntax decision remains for v0.1.0", self.text)
+        self.assertIn("implemented against this document as", self.text)
+        self.assertIn("without breaking changes", self.text)
+
     def test_freeze_scope_is_syntax_only_and_honest_about_gates(self) -> None:
         self.assertIn("syntax only", self.text)
         # Final freeze of semantics/runtime still gated by design §6/§9.
@@ -71,6 +94,7 @@ class GrammarSketchTests(unittest.TestCase):
             "11. Not part of this grammar",
             "12. Deferred decisions",
             "13. Freeze and change procedure",
+            "14. Grammar production index",
         ):
             with self.subTest(heading=heading):
                 self.assertIn(f"## {heading}", self.text)
@@ -95,6 +119,42 @@ class GrammarSketchTests(unittest.TestCase):
             "interpolation  ::=",
             "style_facet ::=",
             "script_facet ::=",
+        ):
+            with self.subTest(production=production.strip()):
+                self.assertIn(production, self.text)
+
+    def test_production_index_consolidates_all_productions(self) -> None:
+        # §14: a Phase 1 implementer should find every core production
+        # in one consolidated index, not scattered across sections.
+        index = self.text.split("## 14. Grammar production index")[1]
+        for production in (
+            "module       ::= import_decl* props_decl? markup? style_facet? script_facet?",
+            "import_decl   ::= \"import\" string [\";\"]",
+            "import_clause ::= identifier",
+            "import_spec   ::= identifier [\"as\" identifier]",
+            "props_decl   ::= \"props\" prop (\",\" prop)*",
+            "prop         ::= identifier [\"=\" js_expression]",
+            "markup       ::= node+",
+            "block        ::= node+",
+            "node         ::= element | directive | text_line",
+            "element      ::= \"<\" tag_name attribute* \">\" [inline_content] [block]",
+            "attribute    ::= attr_name",
+            "directive    ::= \"#if\" js_expression block [\"#else\" block]",
+            "style_facet  ::= \"<style>\" raw_css \"</style>\"",
+            "script_facet ::= \"<script>\" raw_js \"</script>\"",
+        ):
+            with self.subTest(production=production[:30]):
+                self.assertIn(production, index)
+
+    def test_block_and_node_productions_defined(self) -> None:
+        # block and node are referenced by element (§5.2) and
+        # markup (§1) but must be explicit productions so a Phase 1
+        # implementer can build against them without guessing.
+        for production in (
+            "block   ::= node+",
+            "node    ::= element | directive | text_line",
+            "directive ::=",
+            "text_line ::=",
         ):
             with self.subTest(production=production.strip()):
                 self.assertIn(production, self.text)
@@ -152,6 +212,24 @@ class GrammarSketchTests(unittest.TestCase):
             with self.subTest(excluded=excluded):
                 self.assertIn(excluded, section)
 
+    def test_patch_clarifications_present(self) -> None:
+        # Non-breaking wording clarifications (§13: no version bump):
+        # they pin choices a Phase 1 implementer would otherwise guess.
+        for phrase in (
+            "Whole-line `//` comments are trivia anywhere",
+            "including newlines inside the import-clause braces",
+            "requires at least one prop",  # §4 / §13 amendment entry
+            "a bare `props` line is",
+            "may begin immediately after the `>`",
+            "including\nan interpolation-only line beginning with `{`",
+            "is a parse error (no guessed directives)",
+            "`ref` takes no `export`",
+            "explicit `block`/`node` productions",
+            "no version bump",
+        ):
+            with self.subTest(phrase=phrase[:40]):
+                self.assertIn(phrase, self.text)
+
     def test_facet_closer_whitespace_and_eof_defined(self) -> None:
         # §7/§8 delimiting must be implementable without guessing:
         # the closer tolerates trailing spaces like the opener, and a
@@ -198,6 +276,186 @@ class GrammarSketchTests(unittest.TestCase):
                 self.assertIsNone(pattern.search(self.text))
 
 
+class ExampleConformanceTests(unittest.TestCase):
+    """The examples/ .iol fixtures are the worked programs for the frozen
+    sketch (issue #19; design §9 benchmarks). A Phase 1 lexer/parser must
+    accept them as written, so they are locked to the frozen grammar here:
+    if a fixture stops conforming, the grammar and examples are out of sync
+    and the v0.1.0 freeze is broken."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.examples = sorted((REPO_ROOT / "examples").rglob("*.iol"))
+
+    def test_examples_exist(self) -> None:
+        self.assertGreater(len(self.examples), 0, "examples/ must ship .iol fixtures")
+
+    def test_every_example_decodes_as_utf8(self) -> None:
+        # §2: UTF-8 (one optional leading BOM is stripped).
+        for path in self.examples:
+            with self.subTest(path=path):
+                path.read_text(encoding="utf-8")
+
+    def test_no_tabs_in_leading_indentation(self) -> None:
+        # §2: leading whitespace of a markup line is spaces only.
+        for path in self.examples:
+            text = path.read_text(encoding="utf-8")
+            for lineno, line in enumerate(text.splitlines(), 1):
+                with self.subTest(path=path, line=lineno):
+                    leading = re.match(r"[ \t]*", line).group(0)
+                    self.assertNotIn("\t", leading)
+
+    def test_element_tag_names_conform(self) -> None:
+        # §5.2: html_name = [a-z][A-Za-z0-9_.:-]*, component_name =
+        # [A-Z][A-Za-z0-9_$]*. Closing tags exist only for facets (§11),
+        # and </...> never opens a match here because "/" is not a letter.
+        html = re.compile(r"[a-z][A-Za-z0-9_.:-]*")
+        component = re.compile(r"[A-Z][A-Za-z0-9_$]*")
+        for path in self.examples:
+            text = path.read_text(encoding="utf-8")
+            for lineno, line in enumerate(text.splitlines(), 1):
+                for match in re.finditer(r"<([A-Za-z][A-Za-z0-9_$.:-]*)\b", line):
+                    with self.subTest(path=path, line=lineno, tag=match.group(1)):
+                        self.assertTrue(
+                            html.fullmatch(match.group(1))
+                            or component.fullmatch(match.group(1)),
+                            f"non-conforming tag name {match.group(1)!r}",
+                        )
+
+    def test_attribute_names_conform(self) -> None:
+        # §5.3: attr_name = [A-Za-z_][A-Za-z0-9_.:-]*
+        attr = re.compile(r"([^\s=]+)\s*=")
+        for path in self.examples:
+            text = path.read_text(encoding="utf-8")
+            for lineno, line in enumerate(text.splitlines(), 1):
+                stripped = line.lstrip(" ")
+                if not stripped.startswith("<"):
+                    continue
+                lt = line.index("<")
+                gt = line.find(">", lt)
+                if gt == -1:
+                    continue
+                tag_part = line[lt : gt + 1]
+                # Attribute names live before the first {expr} value; the
+                # host expression inside {…} is not attribute syntax.
+                head = tag_part.split("{", 1)[0]
+                for match in re.finditer(attr, head):
+                    with self.subTest(path=path, line=lineno, attr=match.group(1)):
+                        self.assertTrue(
+                            re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.:-]*", match.group(1)),
+                            f"non-conforming attribute name {match.group(1)!r}",
+                        )
+
+    def test_directives_are_only_four_forms(self) -> None:
+        # §5.5: a block line beginning with # that is none of #if/#else/
+        # #for/#html is a parse error (no guessed directives).
+        directive = re.compile(r"#(if|else|for|html)\b")
+        for path in self.examples:
+            text = path.read_text(encoding="utf-8")
+            for lineno, line in enumerate(text.splitlines(), 1):
+                stripped = line.lstrip(" ")
+                if not stripped.startswith("#"):
+                    continue
+                with self.subTest(path=path, line=lineno):
+                    self.assertIsNotNone(
+                        directive.match(stripped),
+                        f"unknown directive {stripped.split()[0]!r}",
+                    )
+
+    def test_if_else_and_for_have_indented_blocks(self) -> None:
+        # §5.1/§5.5: #if/#else/#for require a non-empty child block, i.e.
+        # the next non-blank, non-comment line is indented deeper.
+        for path in self.examples:
+            lines = path.read_text(encoding="utf-8").splitlines()
+            for lineno, line in enumerate(lines, 1):
+                stripped = line.lstrip(" ")
+                if not re.match(r"#(if|else|for)\b", stripped):
+                    continue
+                depth = len(line) - len(stripped)
+                found = False
+                for later in lines[lineno:]:
+                    later_stripped = later.lstrip(" ")
+                    if not later_stripped or later_stripped.startswith("//"):
+                        continue
+                    found = (len(later) - len(later_stripped)) > depth
+                    break
+                with self.subTest(path=path, line=lineno):
+                    self.assertTrue(
+                        found,
+                        f"{stripped.split()[0]} at {path}:{lineno} has no indented block",
+                    )
+
+    def test_props_declares_at_least_one_prop(self) -> None:
+        # §4 / §13: a bare `props` line is a parse error; at least one
+        # prop is required — omit the declaration instead.
+        for path in self.examples:
+            text = path.read_text(encoding="utf-8")
+            for lineno, line in enumerate(text.splitlines(), 1):
+                stripped = line.lstrip(" ")
+                if stripped.startswith("props") and (
+                    stripped == "props" or stripped.startswith("props ")
+                ):
+                    with self.subTest(path=path, line=lineno):
+                        self.assertNotEqual(stripped, "props")
+
+    def test_no_excluded_superseded_constructs(self) -> None:
+        # §11: parsers must reject these and the formatter never emits them.
+        excluded = ("/>", 'app "', "@", "->", "#else if", "import *")
+        for path in self.examples:
+            text = path.read_text(encoding="utf-8")
+            for lineno, line in enumerate(text.splitlines(), 1):
+                for token in excluded:
+                    with self.subTest(path=path, line=lineno, token=token):
+                        self.assertNotIn(token, line)
+        # Markup closing tags exist only for the style/script facets (§11).
+        closer = re.compile(r"<\s*/\s*([A-Za-z][A-Za-z0-9_$.:-]*)\s*>")
+        for path in self.examples:
+            text = path.read_text(encoding="utf-8")
+            for lineno, line in enumerate(text.splitlines(), 1):
+                for match in closer.finditer(line):
+                    with self.subTest(path=path, line=lineno, tag=match.group(1)):
+                        self.assertIn(match.group(1), ("style", "script"))
+
+    def test_facet_order_is_frozen(self) -> None:
+        # §1 / §D8: imports, props?, markup, style?, script?
+        for path in self.examples:
+            lines = path.read_text(encoding="utf-8").splitlines()
+            flat = [ln.strip() for ln in lines]
+            import_lines = [i for i, ln in enumerate(flat) if ln.startswith("import ")]
+            props_line = next(
+                (i for i, ln in enumerate(flat) if ln.startswith("props ")), None
+            )
+            style_open = next(
+                (i for i, ln in enumerate(flat) if ln == "<style>"), None
+            )
+            script_open = next(
+                (i for i, ln in enumerate(flat) if ln == "<script>"), None
+            )
+            markup_start = next(
+                i
+                for i, ln in enumerate(flat)
+                if ln.startswith("<")
+                and ln not in ("<style>", "</style>", "<script>", "</script>")
+            )
+            with self.subTest(path=path):
+                for i in import_lines:
+                    if props_line is not None:
+                        self.assertLess(i, props_line)
+                    self.assertLess(i, markup_start)
+                if props_line is not None:
+                    self.assertLess(props_line, markup_start)
+                    if style_open is not None:
+                        self.assertLess(props_line, style_open)
+                    if script_open is not None:
+                        self.assertLess(props_line, script_open)
+                if style_open is not None:
+                    self.assertLess(markup_start, style_open)
+                if script_open is not None:
+                    self.assertLess(markup_start, script_open)
+                if style_open is not None and script_open is not None:
+                    self.assertLess(style_open, script_open)
+
+
 class CrossDocumentConsistencyTests(unittest.TestCase):
     def test_spec_points_at_frozen_grammar(self) -> None:
         spec = SPEC_PATH.read_text(encoding="utf-8")
@@ -211,24 +469,193 @@ class CrossDocumentConsistencyTests(unittest.TestCase):
         self.assertNotIn('app "Counter"', readme)
 
     def test_design_agrees_sketch_is_frozen(self) -> None:
-        # design.md distinguishes the frozen v0.1.0 sketch from the
-        # still-pending final freeze; it must not keep claiming the
-        # sketch itself is unfrozen/unchecked or listing superseded
-        # spellings (`app`, undecided delimiter) as current surface.
+        # design.md distinguishes the frozen v0.1.0 sketch (the sole
+        # exception, issue #19) from the still-pending final freeze
+        # (§6/§9 gates); it must not contradict the checked roadmap item
+        # by still calling the grammar sketch unchecked/unfrozen, or by
+        # listing superseded spellings (`app`, undecided delimiter) as
+        # current surface.
         design = DESIGN_PATH.read_text(encoding="utf-8")
         self.assertIn("docs/GRAMMAR.md", design)
         self.assertIn("sketch* is frozen at v0.1.0", design)
         self.assertIn("the roadmap item is checked", design)
+        self.assertIn("sole exception", design)
+        self.assertNotIn("still unchecked", design)
         self.assertNotIn("is still unchecked", design)
+        self.assertNotIn("## 5. Language surface (not frozen)", design)
         self.assertNotIn("(not-yet-frozen) grammar sketch", design)
         self.assertNotIn("delimiter to be decided", design)
         self.assertNotIn("`fn`, `state`, `app`, `style`", design)
+
+    def test_spec_open_questions_marked_historical(self) -> None:
+        spec = SPEC_PATH.read_text(encoding="utf-8")
+        self.assertIn("historical questions as first posed", spec)
 
     def test_roadmap_item_checked(self) -> None:
         roadmap = ROADMAP_PATH.read_text(encoding="utf-8")
         self.assertRegex(
             roadmap, r"(?m)^- \[x\] Grammar sketch frozen enough to implement against"
         )
+
+
+class InlineExampleConformanceTests(unittest.TestCase):
+    """The inline ``iolite`` code blocks in docs/GRAMMAR.md §9 are normative
+    for the frozen syntax (§1: "This document supersedes every earlier
+    illustrative syntax sketch"). A Phase 1 lexer/parser must accept them
+    as written, so they are locked to the frozen grammar here: if an inline
+    example stops conforming, the grammar and its own examples are out of
+    sync and the v0.1.0 freeze is broken."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.text = GRAMMAR_PATH.read_text(encoding="utf-8")
+        cls.blocks = cls._extract_iolite_blocks(cls.text)
+
+    @staticmethod
+    def _extract_iolite_blocks(text: str) -> list[str]:
+        """Return the contents of every ```iolite ... ``` code block."""
+        blocks: list[str] = []
+        pattern = re.compile(r"```iolite\n(.*?)\n```", re.DOTALL)
+        for m in pattern.finditer(text):
+            blocks.append(m.group(1))
+        return blocks
+
+    def test_inline_examples_exist(self) -> None:
+        self.assertGreater(len(self.blocks), 0, "GRAMMAR.md §9 must ship iolite examples")
+
+    def test_every_inline_example_decodes_as_utf8(self) -> None:
+        # §2: UTF-8 (one optional leading BOM is stripped).
+        for i, block in enumerate(self.blocks):
+            with self.subTest(example=i):
+                block.encode("utf-8").decode("utf-8")
+
+    def test_no_tabs_in_leading_indentation(self) -> None:
+        # §2: leading whitespace of a markup line is spaces only.
+        for i, block in enumerate(self.blocks):
+            for lineno, line in enumerate(block.splitlines(), 1):
+                with self.subTest(example=i, line=lineno):
+                    leading = re.match(r"[ \t]*", line).group(0)
+                    self.assertNotIn("\t", leading)
+
+    def test_no_excluded_superseded_constructs(self) -> None:
+        # §11: parsers must reject these and the formatter never emits them.
+        excluded = ("/>", "#else if", 'app "', "->", "import *")
+        for i, block in enumerate(self.blocks):
+            for lineno, line in enumerate(block.splitlines(), 1):
+                for token in excluded:
+                    with self.subTest(example=i, line=lineno, token=token):
+                        self.assertNotIn(token, line)
+
+    def test_element_tag_names_conform(self) -> None:
+        # §5.2: html_name = [a-z][A-Za-z0-9_.:-]*,
+        # component_name = [A-Z][A-Za-z0-9_$]*.
+        html = re.compile(r"[a-z][A-Za-z0-9_.:-]*")
+        component = re.compile(r"[A-Z][A-Za-z0-9_$]*")
+        for i, block in enumerate(self.blocks):
+            for lineno, line in enumerate(block.splitlines(), 1):
+                for match in re.finditer(r"<([A-Za-z][A-Za-z0-9_$.:-]*)\b", line):
+                    with self.subTest(example=i, line=lineno, tag=match.group(1)):
+                        self.assertTrue(
+                            html.fullmatch(match.group(1))
+                            or component.fullmatch(match.group(1)),
+                            f"non-conforming tag name {match.group(1)!r}",
+                        )
+
+    def test_directives_are_only_four_forms(self) -> None:
+        # §5.5: a block line beginning with # that is none of #if/#else/
+        # #for/#html is a parse error (no guessed directives).
+        directive = re.compile(r"#(if|else|for|html)\b")
+        for i, block in enumerate(self.blocks):
+            for lineno, line in enumerate(block.splitlines(), 1):
+                stripped = line.lstrip(" ")
+                if not stripped.startswith("#"):
+                    continue
+                with self.subTest(example=i, line=lineno):
+                    self.assertIsNotNone(
+                        directive.match(stripped),
+                        f"unknown directive {stripped.split()[0]!r}",
+                    )
+
+    def test_if_else_and_for_have_indented_blocks(self) -> None:
+        # §5.1/§5.5: #if/#else/#for require a non-empty child block, i.e.
+        # the next non-blank, non-comment line is indented deeper.
+        for i, block in enumerate(self.blocks):
+            lines = block.splitlines()
+            for lineno, line in enumerate(lines, 1):
+                stripped = line.lstrip(" ")
+                if not re.match(r"#(if|else|for)\b", stripped):
+                    continue
+                depth = len(line) - len(stripped)
+                found = False
+                for later in lines[lineno:]:
+                    later_stripped = later.lstrip(" ")
+                    if not later_stripped or later_stripped.startswith("//"):
+                        continue
+                    found = (len(later) - len(later_stripped)) > depth
+                    break
+                with self.subTest(example=i, line=lineno):
+                    self.assertTrue(
+                        found,
+                        f"{stripped.split()[0]} at inline example {i}:{lineno} "
+                        f"has no indented block",
+                    )
+
+    def test_props_declares_at_least_one_prop(self) -> None:
+        # §4 / §13: a bare `props` line is a parse error; at least one
+        # prop is required — omit the declaration instead.
+        for i, block in enumerate(self.blocks):
+            for lineno, line in enumerate(block.splitlines(), 1):
+                stripped = line.lstrip(" ")
+                if stripped.startswith("props") and (
+                    stripped == "props" or stripped.startswith("props ")
+                ):
+                    with self.subTest(example=i, line=lineno):
+                        self.assertNotEqual(stripped, "props")
+
+    def test_facet_order_is_frozen(self) -> None:
+        # §1 / §D8: imports, props?, markup, style?, script?
+        for i, block in enumerate(self.blocks):
+            lines = block.splitlines()
+            flat = [ln.strip() for ln in lines]
+            import_lines = [j for j, ln in enumerate(flat) if ln.startswith("import ")]
+            props_line = next(
+                (j for j, ln in enumerate(flat) if ln.startswith("props ")), None
+            )
+            style_open = next(
+                (j for j, ln in enumerate(flat) if ln == "<style>"), None
+            )
+            script_open = next(
+                (j for j, ln in enumerate(flat) if ln == "<script>"), None
+            )
+            markup_start = next(
+                (
+                    j
+                    for j, ln in enumerate(flat)
+                    if ln.startswith("<")
+                    and ln not in ("<style>", "</style>", "<script>", "</script>")
+                ),
+                None,
+            )
+            with self.subTest(example=i):
+                for j in import_lines:
+                    if props_line is not None:
+                        self.assertLess(j, props_line)
+                    if markup_start is not None:
+                        self.assertLess(j, markup_start)
+                if props_line is not None:
+                    if markup_start is not None:
+                        self.assertLess(props_line, markup_start)
+                    if style_open is not None:
+                        self.assertLess(props_line, style_open)
+                    if script_open is not None:
+                        self.assertLess(props_line, script_open)
+                if markup_start is not None:
+                    if style_open is not None:
+                        self.assertLess(markup_start, style_open)
+                    if script_open is not None:
+                        self.assertLess(markup_start, script_open)
+                if style_open is not None and script_open is not None:
+                    self.assertLess(style_open, script_open)
 
 
 if __name__ == "__main__":

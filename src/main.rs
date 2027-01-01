@@ -1,7 +1,9 @@
 //! Iolite command-line interface.
 //!
 //! A thin wrapper around the compiler core. `iolite <file.iol>` transpiles one
-//! source into JSON `{html, css, js}`; `parse`/`check` validate it.
+//! source into JSON `{html, css, js}`; `iolite compile <file.iol>` writes the
+//! `.html`/`.css`/`.js` files next to the source (docs/COMPILATION.md);
+//! `parse`/`check` validate it.
 //! No external dependencies: the core and CLI are pure std.
 
 use std::env;
@@ -90,6 +92,9 @@ fn run_transpile(file: &str) {
     println!("}}");
 }
 
+/// `iolite compile <file.iol>`: transpile one source and write the three
+/// outputs next to it, replacing its extension (`out.html`, `out.css`,
+/// `out.js` for `out.iol`) — the file mapping in docs/COMPILATION.md.
 fn run_compile(file: &str) {
     let source = match fs::read_to_string(file) {
         Ok(source) => source,
