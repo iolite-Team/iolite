@@ -1,8 +1,7 @@
 //! Iolite command-line interface.
 //!
-//! Phase 0: a thin wrapper around the compiler core. The grammar is not frozen
-//! (docs/SPEC.md), so `transpile` is a passthrough; real `build`/`fmt`/`check`
-//! subcommands land once the grammar sketch is frozen (docs/ROADMAP.md).
+//! A thin wrapper around the compiler core. `iolite <file.iol>` transpiles one
+//! source into JSON `{html, css, js}`; `parse`/`check` validate it.
 //! No external dependencies: the core and CLI are pure std.
 
 use std::env;

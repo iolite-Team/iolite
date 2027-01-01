@@ -2,17 +2,17 @@
 //!
 //! Phase 1 (issue #27): a lexer and parser for the frozen grammar
 //! (`docs/GRAMMAR.md` v0.1.0). [`parse`] turns one `.iol` source into a typed
-//! [`ast::Module`] plus positioned [`diagnostic::Diagnostic`]s. There is no
-//! transpilation/code generation yet — that is Phase 2.
+//! [`ast::Module`] plus positioned [`diagnostic::Diagnostic`]s.
 //!
-//! The Phase 0 [`transpile`] entry point is retained as the original
-//! passthrough so the CLI keeps working until the emitter lands.
+//! Phase 2 (issue #57): [`transpile`] emits HTML, CSS and JS from the same
+//! parsed `.iol` source (structure/style/state+handlers).
 //!
 //! Only the compiler core is Rust. The runtime helper layer
 //! (signals/effects/list reconciliation/shared stores) remains authored
 //! JavaScript/TypeScript per docs/plan.md §D14.
 
 pub mod ast;
+pub mod codegen;
 pub mod diagnostic;
 pub mod expr;
 pub mod lexer;
@@ -67,14 +67,19 @@ pub struct Output {
 
 /// Transpile a single `.iol` source into HTML, CSS and JS.
 ///
-/// Phase 0 behaviour: nothing is emitted yet, so the source is returned as a
-/// raw HTML passthrough with empty CSS and JS. Real parsing and emission land
-/// in Phase 2 (the parser itself already exists — see [`parse`]).
+/// Parses the source (best-effort) and emits:
+/// - `html`: rendered markup structure
+/// - `css`: the raw `<style>` facet content
+/// - `js`: the raw `<script>` facet content plus markup event-handler bindings
+///
+/// The three outputs are produced from the same source and are deterministic.
 pub fn transpile(source: &str) -> Output {
+    let (module, _) = parse_recovering(source);
+    let out = codegen::emit(&module);
     Output {
-        html: source.to_string(),
-        css: String::new(),
-        js: String::new(),
+        html: out.html,
+        css: out.css,
+        js: out.js,
     }
 }
 
@@ -105,11 +110,41 @@ mod tests {
     }
 
     #[test]
-    fn transpile_returns_source_as_html_passthrough() {
-        let out = transpile("app \"Counter\"\n  h1 \"Counter\"\n");
-        assert_eq!(out.html, "app \"Counter\"\n  h1 \"Counter\"\n");
-        assert!(out.css.is_empty());
-        assert!(out.js.is_empty());
+    fn transpile_produces_html_css_js_from_same_source() {
+        let src = r#"props title = "Counter"
+
+<h1>{title}
+<p>Count: {count}
+<button onclick={() => count++}>+1
+<button onclick={() => count = 0}>Reset
+
+<style>
+  button { padding: .5rem 1rem; border-radius: .5rem; }
+</style>
+
+<script>
+  let count = state(0)
+  effect(() => { document.title = `${title}: ${count}` })
+</script>
+"#;
+        let out = transpile(src);
+        // HTML structure
+        assert!(out.html.contains("<h1>Counter</h1>"), "html: {}", out.html);
+        assert!(out.html.contains("<p>Count:"), "html: {}", out.html);
+        assert!(out.html.contains("<button"), "html: {}", out.html);
+        // CSS from style facet
+        assert!(
+            out.css.contains("button { padding: .5rem 1rem; border-radius: .5rem; }"),
+            "css: {}",
+            out.css
+        );
+        // JS from script facet + handlers
+        assert!(out.js.contains("let count = state(0)"), "js: {}", out.js);
+        assert!(
+            out.js.contains("addEventListener(\"click\""),
+            "js should contain handler binding: {}",
+            out.js
+        );
     }
 
     #[test]
@@ -122,7 +157,7 @@ mod tests {
 
     #[test]
     fn transpile_is_deterministic() {
-        let source = "app \"Counter\"\n  p @count\n";
+        let source = "<p>Hello\n<style>\np { color: red; }\n</style>\n";
         assert_eq!(transpile(source), transpile(source));
     }
 
@@ -139,11 +174,11 @@ mod tests {
     }
 
     #[test]
-    fn transpile_preserves_special_characters_exactly() {
-        let source = "app \"Q & A\"\n  p \"say \\\"hi\\\"\"\n";
-        let out = transpile(source);
-        assert_eq!(out.html, source);
-        assert!(out.css.is_empty());
+    fn transpile_style_only_module_emits_css() {
+        let src = "<style>\nbody { margin: 0; }\n</style>\n";
+        let out = transpile(src);
+        assert!(out.html.is_empty());
+        assert!(out.css.contains("body { margin: 0; }"));
         assert!(out.js.is_empty());
     }
 }
