@@ -29,6 +29,29 @@ Emitted-output and agent-task benchmarks come with the transpiler
 | todo | 57 | 119 | +62 |
 | form | 66 | 113 | +47 |
 
+## Files and reproduction
+
+Each example directory contains the ``.iol`` source and a hand-written
+``index.html`` (HTML/CSS/JS) comparison:
+
+- [counter/](counter/) — [`counter.iol`](counter/counter.iol), [`index.html`](counter/index.html)
+- [todo/](todo/) — [`todo.iol`](todo/todo.iol), [`index.html`](todo/index.html)
+- [form/](form/) — [`form.iol`](form/form.iol), [`index.html`](form/index.html) (hand-written comparison), plus generated outputs [`form.html`](form/form.html), [`form.css`](form/form.css), [`form.js`](form/form.js)
+
+Regenerate the generated form outputs with:
+
+```sh
+cargo run -- build examples/form/form.iol
+# or, with an installed binary:
+iolite build examples/form/form.iol
+```
+
+Reproduce the token counts (regenerates this file):
+
+```sh
+python3 examples/count_tokens.py
+```
+
 ## What this comparison does and does not prove
 
 - It **does** show the source-size baseline: how many tokens an agent
