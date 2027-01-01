@@ -313,9 +313,13 @@ fn run_transpile(file: &str) {
     println!("}}");
 }
 
-/// `iolite compile <file.iol>`: transpile one source and write the three
-/// outputs next to it, replacing its extension (`out.html`, `out.css`,
+/// `iolite build <file.iol>` / `iolite compile <file.iol>`: transpile one
+/// source and write the three outputs next to it (`out.html`, `out.css`,
 /// `out.js` for `out.iol`) — the file mapping in docs/COMPILATION.md.
+///
+/// Fails fast: a source that does not parse is reported as machine-readable
+/// diagnostics on stderr and the command exits 1 *before* any output file is
+/// written, so a broken source never leaves a partial artifact set behind.
 fn run_compile(file: &str) {
     let source = match fs::read_to_string(file) {
         Ok(source) => source,
@@ -325,7 +329,17 @@ fn run_compile(file: &str) {
         }
     };
 
-    let output = transpile(&source);
+    let module = match iolite::parse(&source) {
+        Ok(module) => module,
+        Err(diagnostics) => {
+            for diagnostic in &diagnostics {
+                eprintln!("{}", format_diagnostic(file, diagnostic));
+            }
+            process::exit(1);
+        }
+    };
+
+    let output = iolite::codegen::emit(&module);
     let path = Path::new(file);
 
     let html_path = path.with_extension("html");
