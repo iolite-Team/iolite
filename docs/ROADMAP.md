@@ -17,7 +17,7 @@
 ## Phase 1 — Front end
 
 - [x] Lexer and parser for the frozen grammar sketch
-- [ ] Canonical formatter — one program, one shape
+- [x] Canonical formatter — one program, one shape (issue #118/#120)
 - [x] Editor grammar (syntax highlighting) for `.iol` files
 
 ## Phase 2 — Transpiler MVP
