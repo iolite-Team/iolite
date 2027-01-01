@@ -194,6 +194,9 @@ pub enum MarkupNode {
     If(IfDirective),
     For(ForDirective),
     Html(HtmlDirective),
+    /// A raw escape block (`#html`/`#css`/`#js` block form) whose content is
+    /// emitted verbatim into the corresponding output.
+    RawEscape(RawEscapeBlock),
 }
 
 impl MarkupNode {
@@ -205,6 +208,7 @@ impl MarkupNode {
             MarkupNode::If(i) => i.span,
             MarkupNode::For(f) => f.span,
             MarkupNode::Html(h) => h.span,
+            MarkupNode::RawEscape(r) => r.span,
         }
     }
 }
@@ -326,6 +330,37 @@ pub struct ForDirective {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HtmlDirective {
     pub expr: Expr,
+    pub span: Span,
+}
+
+/// Output target for a raw escape block.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum RawEscapeTarget {
+    Html,
+    Css,
+    Js,
+}
+
+impl RawEscapeTarget {
+    /// The directive name used in source (`html`, `css`, `js`).
+    pub fn as_str(self) -> &'static str {
+        match self {
+            RawEscapeTarget::Html => "html",
+            RawEscapeTarget::Css => "css",
+            RawEscapeTarget::Js => "js",
+        }
+    }
+}
+
+/// A raw escape block (`#html`, `#css`, or `#js` block form).
+///
+/// The `content` is captured verbatim (including interior newlines and
+/// indentation relative to the block body as written) and emitted without
+/// escaping or reinterpretation into the corresponding output.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RawEscapeBlock {
+    pub target: RawEscapeTarget,
+    pub content: String,
     pub span: Span,
 }
 

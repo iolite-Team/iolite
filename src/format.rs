@@ -151,6 +151,7 @@ fn format_node(node: &MarkupNode, level: usize, out: &mut String) {
         MarkupNode::If(dir) => format_if(dir, level, out),
         MarkupNode::For(dir) => format_for(dir, level, out),
         MarkupNode::Html(dir) => format_html(dir, level, out),
+        MarkupNode::RawEscape(block) => format_raw_escape(block, level, out),
     }
 }
 
@@ -271,6 +272,24 @@ fn format_html(dir: &HtmlDirective, level: usize, out: &mut String) {
     out.push_str("#html ");
     out.push_str(&dir.expr.raw);
     out.push('\n');
+}
+
+fn format_raw_escape(block: &crate::ast::RawEscapeBlock, level: usize, out: &mut String) {
+    push_indent(out, level);
+    out.push('#');
+    out.push_str(block.target.as_str());
+    out.push('\n');
+    if !block.content.is_empty() {
+        for line in block.content.split('\n') {
+            if line.is_empty() {
+                out.push('\n');
+            } else {
+                push_indent(out, level + 1);
+                out.push_str(line);
+                out.push('\n');
+            }
+        }
+    }
 }
 
 fn format_style(style: &StyleFacet, out: &mut String) {

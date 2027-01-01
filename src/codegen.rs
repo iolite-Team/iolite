@@ -9,7 +9,7 @@ use std::fmt::Write as _;
 
 use crate::ast::{
     Attribute, AttributeValue, Element, Expr, ForDirective, HtmlDirective, IfDirective,
-    MarkupNode, Module, Prop, TextChunk, TextNode,
+    MarkupNode, Module, Prop, RawEscapeBlock, RawEscapeTarget, TextChunk, TextNode,
 };
 
 /// Generated outputs for one module.
@@ -24,11 +24,18 @@ pub struct Output {
 pub fn emit(module: &Module) -> Output {
     let mut ctx = EmitCtx::new(module);
     let html = ctx.emit_markup();
-    let css = module
-        .style
-        .as_ref()
-        .map(|s| s.content.clone())
-        .unwrap_or_default();
+
+    let mut css = String::new();
+    for block in &ctx.raw_css_blocks {
+        css.push_str(block);
+        if !block.is_empty() && !block.ends_with('\n') {
+            css.push('\n');
+        }
+    }
+    if let Some(style) = &module.style {
+        css.push_str(&style.content);
+    }
+
     let js = ctx.emit_js();
     Output { html, css, js }
 }
@@ -41,6 +48,10 @@ struct EmitCtx<'a> {
     handlers: Vec<(String, usize, String, String)>,
     /// Prop name -> default literal text (stringified) for simple substitution.
     prop_defaults: BTreeMap<String, String>,
+    /// Raw CSS escape blocks encountered in markup (verbatim).
+    raw_css_blocks: Vec<String>,
+    /// Raw JS escape blocks encountered in markup (verbatim).
+    raw_js_blocks: Vec<String>,
 }
 
 impl<'a> EmitCtx<'a> {
@@ -58,6 +69,8 @@ impl<'a> EmitCtx<'a> {
             tag_counts: BTreeMap::new(),
             handlers: Vec::new(),
             prop_defaults,
+            raw_css_blocks: Vec::new(),
+            raw_js_blocks: Vec::new(),
         }
     }
 
@@ -85,6 +98,7 @@ impl<'a> EmitCtx<'a> {
             MarkupNode::If(dir) => self.emit_if(dir, indent, out),
             MarkupNode::For(dir) => self.emit_for(dir, indent, out),
             MarkupNode::Html(dir) => self.emit_html_directive(dir, indent, out),
+            MarkupNode::RawEscape(block) => self.emit_raw_escape(block, indent, out),
         }
     }
 
@@ -255,9 +269,35 @@ impl<'a> EmitCtx<'a> {
         let _ = write!(out, "<!-- #html {} -->", dir.expr.raw.trim());
     }
 
+    fn emit_raw_escape(&mut self, block: &RawEscapeBlock, _indent: usize, out: &mut String) {
+        match block.target {
+            RawEscapeTarget::Html => {
+                // Emit raw HTML verbatim: no escaping, no reinterpretation.
+                out.push_str(&block.content);
+            }
+            RawEscapeTarget::Css => {
+                // Collected and emitted into the CSS output.
+                self.raw_css_blocks.push(block.content.clone());
+            }
+            RawEscapeTarget::Js => {
+                // Collected and emitted into the JS output.
+                self.raw_js_blocks.push(block.content.clone());
+            }
+        }
+    }
+
     fn emit_js(&self) -> String {
         let mut out = String::new();
+        for block in &self.raw_js_blocks {
+            out.push_str(block);
+            if !block.is_empty() && !block.ends_with('\n') {
+                out.push('\n');
+            }
+        }
         if let Some(script) = &self.module.script {
+            if !out.is_empty() && !script.content.is_empty() && !out.ends_with('\n') {
+                out.push('\n');
+            }
             out.push_str(&script.content);
         }
         if !self.handlers.is_empty() {
