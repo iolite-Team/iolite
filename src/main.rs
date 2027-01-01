@@ -17,14 +17,16 @@ use std::fs;
 use std::path::Path;
 use std::process;
 
-use iolite::{format_source, parse, transpile, Diagnostic, Severity};
+use iolite::{
+    format_source, parse, transpile, Diagnostic, DiagnosticReport, Severity,
+};
 
 fn main() {
     let args: Vec<String> = env::args().collect();
 
     match args.as_slice() {
-        [_, cmd, file] if cmd == "parse" || cmd == "check" => {
-            run_parse(file);
+        [_, cmd, rest @ ..] if cmd == "parse" || cmd == "check" => {
+            run_parse(cmd, rest);
         }
         [_, cmd, rest @ ..] if cmd == "compile" || cmd == "build" => {
             run_compile(rest);
@@ -53,8 +55,36 @@ fn main() {
     }
 }
 
-fn run_parse(file: &str) {
-    let source = match fs::read_to_string(file) {
+fn run_parse(cmd: &str, args: &[String]) {
+    let (mut file, mut format_json) = (None, false);
+    let mut i = 0usize;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--format" => {
+                format_json = true;
+                if i + 1 < args.len() && args[i + 1] == "json" {
+                    i += 2;
+                } else {
+                    usage_exit();
+                }
+            }
+            name if !name.starts_with('-') => {
+                if file.is_some() {
+                    usage_exit();
+                }
+                file = Some(name.to_string());
+                i += 1;
+            }
+            _ => usage_exit(),
+        }
+    }
+
+    let Some(file) = file else {
+        eprintln!("usage: iolite {cmd} <file.iol>");
+        process::exit(2);
+    };
+
+    let source = match fs::read_to_string(&file) {
         Ok(source) => source,
         Err(error) => {
             eprintln!("error: cannot read {file}: {error}");
@@ -63,10 +93,20 @@ fn run_parse(file: &str) {
     };
 
     match parse(&source) {
-        Ok(_) => {}
+        Ok(_) => {
+            if format_json {
+                let report = DiagnosticReport::from_diagnostics(&[]);
+                print!("{}", report.to_json_string());
+            }
+        }
         Err(diagnostics) => {
+            if format_json {
+                let report = DiagnosticReport::from_diagnostics(&diagnostics);
+                print!("{}", report.to_json_string());
+                process::exit(1);
+            }
             for diagnostic in &diagnostics {
-                eprintln!("{}", format_diagnostic(file, diagnostic));
+                eprintln!("{}", format_diagnostic(&file, diagnostic));
             }
             process::exit(1);
         }

@@ -13,7 +13,7 @@
 //! top-level [`crate::parse`] turns any error diagnostic into `Err`.
 
 use crate::ast::*;
-use crate::diagnostic::{Diagnostic, Diagnostics};
+use crate::diagnostic::{Code, Diagnostic, Diagnostics};
 use crate::expr;
 use crate::lexer::{
     decode_string, is_attr_name_part, is_attr_name_start, is_component_name_start,
@@ -94,8 +94,9 @@ impl<'a> Parser<'a> {
                 }
             } else if is_props_line(line.content()) {
                 if props.is_some() {
-                    self.diags.error(
+                    self.diags.error_with_code(
                         self.span_of(line, line.indent_bytes, line.text.len()),
+                        Code::ParserDuplicateProps,
                         "duplicate `props` declaration: at most one is allowed",
                     );
                     self.skip_logical_line();
@@ -113,7 +114,7 @@ impl<'a> Parser<'a> {
             if let Some(offset) = block_comment_start {
                 let pos = self.offset_position(offset);
                 self.diags
-                    .error(Span::point(pos), "unterminated block comment");
+                    .error_with_code(Span::point(pos), Code::LexerUnterminatedBlockComment, "unterminated block comment");
             }
         }
 
@@ -142,14 +143,16 @@ impl<'a> Parser<'a> {
             match facet_opener(line) {
                 Some("style") => {
                     if style.is_some() {
-                        self.diags.error(
+                        self.diags.error_with_code(
                             self.opener_span(line, "<style>"),
+                            Code::ParserDuplicateFacet,
                             "duplicate `<style>` facet: each facet occurs at most once",
                         );
                     }
                     if script.is_some() {
-                        self.diags.error(
+                        self.diags.error_with_code(
                             self.opener_span(line, "<style>"),
+                            Code::ParserFacetOrder,
                             "facet order: `<style>` must appear before `<script>`",
                         );
                     }
@@ -157,8 +160,9 @@ impl<'a> Parser<'a> {
                 }
                 Some("script") => {
                     if script.is_some() {
-                        self.diags.error(
+                        self.diags.error_with_code(
                             self.opener_span(line, "<script>"),
+                            Code::ParserDuplicateFacet,
                             "duplicate `<script>` facet: each facet occurs at most once",
                         );
                     }
@@ -167,14 +171,16 @@ impl<'a> Parser<'a> {
                 _ => {
                     let span = self.span_of(line, line.indent_bytes, line.text.len());
                     if is_import_line(line.content()) || is_props_line(line.content()) {
-                        self.diags.error(
+                        self.diags.error_with_code(
                             span,
+                            Code::ParserImportAfterMarkup,
                             "imports and `props` must appear before markup; the module order \
                              is fixed: imports, props, markup, style, script",
                         );
                     } else {
-                        self.diags.error(
+                        self.diags.error_with_code(
                             span,
+                            Code::ParserUnexpectedContentAfterMarkup,
                             "unexpected content after markup/facets: imports, props, markup and \
                              facets have a fixed order",
                         );
@@ -186,16 +192,18 @@ impl<'a> Parser<'a> {
 
         // ---- W1 module-level well-formedness (§1, §10) ----
         if markup.is_none() && style.is_none() && script.is_none() {
-            self.diags.error(
+            self.diags.error_with_code(
                 Span::new(start, self.eof_position()),
+                Code::ParserEmptyModule,
                 "empty module: a `.iol` module must contain markup, a `<style>` facet or a \
                  `<script>` facet (W1)",
             );
         }
         if markup.is_none() {
             if let Some(props_decl) = &props {
-                self.diags.error(
+                self.diags.error_with_code(
                     props_decl.span,
+                    Code::ParserPropsWithoutMarkup,
                     "`props` is only allowed in markup modules (modules with markup content)",
                 );
             }
@@ -389,14 +397,16 @@ impl<'a> Parser<'a> {
             return Err(Diagnostic::error(
                 import_tok.span,
                 "expected `import` at start of import declaration",
-            ));
+            )
+            .with_code(Code::ParserExpectedImportKeyword));
         }
         cur += 1;
 
         // Namespace imports are explicitly excluded (§3, §11).
         if let Some(star) = tokens.iter().find(|t| t.kind == TokenKind::Star) {
-            self.diags.error(
+            self.diags.error_with_code(
                 star.span,
+                Code::ParserNamespaceImportsNotSupported,
                 "namespace imports (`import * as …`) are not supported in v0.1.0; use named \
                  imports",
             );
@@ -443,8 +453,9 @@ impl<'a> Parser<'a> {
                 let span = peek(cur)
                     .map(|t| t.span)
                     .unwrap_or_else(|| self.span_of(line, line.text.len(), line.text.len()));
-                self.diags.error(
+                self.diags.error_with_code(
                     span,
+                    Code::ParserMalformedImportDeclaration,
                     "malformed import: expected `from \"module\"` after the import clause",
                 );
             } else {
@@ -461,8 +472,9 @@ impl<'a> Parser<'a> {
                     .unwrap_or_else(|| self.span_of(line, line.text.len(), line.text.len()));
                 source = String::new();
                 source_span = span;
-                self.diags.error(
+                self.diags.error_with_code(
                     span,
+                    Code::ParserMissingImportModuleSpecifier,
                     "import declaration is missing its module specifier string",
                 );
             }
@@ -503,7 +515,7 @@ impl<'a> Parser<'a> {
                 }
                 Some(TokenKind::Eof) | None => {
                     self.diags
-                        .error(brace_span, "unterminated named import list: missing `}`");
+                        .error_with_code(brace_span, Code::ParserUnterminatedImportList, "unterminated named import list: missing `}`");
                     break;
                 }
                 _ => {}
@@ -511,7 +523,7 @@ impl<'a> Parser<'a> {
             let imported_t = tokens[cur].clone();
             if imported_t.kind != TokenKind::Ident {
                 self.diags
-                    .error(imported_t.span, "expected an imported name in `{ ... }`");
+                    .error_with_code(imported_t.span, Code::ParserExpectedImportedName, "expected an imported name in `{ ... }`");
                 cur += 1;
                 continue;
             }
@@ -526,7 +538,7 @@ impl<'a> Parser<'a> {
                     cur += 1;
                 } else {
                     self.diags
-                        .error(tokens[cur].span, "expected a local name after `as`");
+                        .error_with_code(tokens[cur].span, Code::ParserExpectedLocalName, "expected a local name after `as`");
                 }
             }
             let span = imported.span.join(local.span);
@@ -546,7 +558,7 @@ impl<'a> Parser<'a> {
             // Missing comma: report and try to resynchronise.
             if tokens.get(cur).is_some_and(|t| t.kind == TokenKind::Ident) {
                 self.diags
-                    .error(tokens[cur].span, "expected `,` between import specifiers");
+                    .error_with_code(tokens[cur].span, Code::ParserExpectedCommaBetweenImportSpecifiers, "expected `,` between import specifiers");
                 continue;
             }
         }
@@ -565,8 +577,9 @@ impl<'a> Parser<'a> {
     fn expect_eof(&mut self, tokens: &[Token<'a>], cur: usize) {
         if let Some(t) = tokens.get(cur) {
             if t.kind != TokenKind::Eof {
-                self.diags.error(
+                self.diags.error_with_code(
                     t.span,
+                    Code::ParserUnexpectedTokenInImport,
                     format!("unexpected token {} in import declaration", t.kind.name()),
                 );
             }
@@ -601,8 +614,9 @@ impl<'a> Parser<'a> {
         // A bare `props` line is a parse error (GRAMMAR.md §4): the
         // declaration requires at least one prop.
         if list_region.trim().is_empty() {
-            self.diags.error(
+            self.diags.error_with_code(
                 Span::new(kw_pos, self.offset_position(region_end)),
+                Code::ParserBarePropsDeclaration,
                 "a bare `props` declaration is not allowed: at least one prop is required",
             );
             return PropsDecl {
@@ -639,8 +653,9 @@ impl<'a> Parser<'a> {
                 // Empty segment (e.g. a stray comma).
                 let abs = list_base + s;
                 let pos = self.offset_position(abs);
-                self.diags.error(
+                self.diags.error_with_code(
                     Span::point(pos),
+                    Code::ParserExpectedPropName,
                     "expected a prop name before/after the comma",
                 );
                 continue;
@@ -656,8 +671,9 @@ impl<'a> Parser<'a> {
             let first = seg_text.chars().next().unwrap();
             if !is_ident_start(first) {
                 let pos = self.offset_position(seg_abs_start);
-                self.diags.error(
+                self.diags.error_with_code(
                     Span::point(pos),
+                    Code::ParserInvalidPropName,
                     format!("invalid prop name starting with {first:?}"),
                 );
                 continue;
@@ -701,8 +717,9 @@ impl<'a> Parser<'a> {
                             .sum::<usize>();
                     let expr_end = seg_abs_end; // segment end already trimmed
                     if expr_start >= expr_end {
-                        self.diags.error(
+                        self.diags.error_with_code(
                             Span::new(self.offset_position(eq_abs), self.offset_position(after_eq)),
+                            Code::ParserExpectedDefaultExpression,
                             "expected a default expression after `=`",
                         );
                     } else {
@@ -727,11 +744,12 @@ impl<'a> Parser<'a> {
                         prop_end = expr_end;
                     }
                 } else {
-                    self.diags.error(
+                    self.diags.error_with_code(
                         Span::new(
                             self.offset_position(eq_abs),
                             self.offset_position(eq_abs + eq_char.len_utf8()),
                         ),
+                        Code::ParserUnexpectedTokenInPropDeclaration,
                         "unexpected token in prop declaration (expected `=` default)",
                     );
                 }
@@ -740,11 +758,12 @@ impl<'a> Parser<'a> {
                 let tail = rest.trim();
                 if !tail.is_empty() {
                     let garbage_abs = seg_abs_start + ci + (rest.len() - rest.trim_start().len());
-                    self.diags.error(
+                    self.diags.error_with_code(
                         Span::new(
                             self.offset_position(garbage_abs),
                             self.offset_position(seg_abs_end),
                         ),
+                        Code::ParserUnexpectedAfterPropName,
                         format!(
                             "unexpected {tail:?} after prop name; props are `name` or \
                              `name = expression`, comma-separated"
@@ -765,8 +784,9 @@ impl<'a> Parser<'a> {
         let mut prop_names = std::collections::HashSet::new();
         for prop in &props {
             if !prop_names.insert(prop.name.name.as_str()) {
-                self.diags.error(
+                self.diags.error_with_code(
                     prop.name.span,
+                    Code::ParserDuplicateProp,
                     format!(
                         "duplicate prop `{}`: prop names must be unique",
                         prop.name.name
@@ -827,8 +847,9 @@ impl<'a> Parser<'a> {
                 break; // dedent: caller decides whether it matches an ancestor
             }
             if line.indent > indent {
-                self.diags.error(
+                self.diags.error_with_code(
                     self.span_of(line, line.indent_bytes, line.indent_bytes),
+                    Code::ParserUnexpectedIndentation,
                     format!(
                         "unexpected indentation: this line is indented {} columns but the \
                          enclosing block uses {indent}; a dedent must match an ancestor level",
@@ -839,8 +860,9 @@ impl<'a> Parser<'a> {
             }
 
             if let Some(tab_local) = line.leading_tab {
-                self.diags.error(
+                self.diags.error_with_code(
                     self.span_of(line, tab_local, tab_local + 1),
+                    Code::ParserTabInIndentation,
                     "tabs are not allowed in markup indentation; use spaces (the formatter \
                      emits two spaces per level)",
                 );
@@ -944,8 +966,9 @@ impl<'a> Parser<'a> {
                         let expr_start = inner_start + lead;
                         let expr_end = inner_start + trail;
                         if expr_end <= expr_start {
-                            self.diags.error(
+                            self.diags.error_with_code(
                                 self.span_of(line, i, close + 1),
+                                Code::ParserEmptyInterpolation,
                                 "empty interpolation: expected a JavaScript expression",
                             );
                         } else {
@@ -960,8 +983,9 @@ impl<'a> Parser<'a> {
                         run_start = i;
                     }
                     _ => {
-                        self.diags.error(
+                        self.diags.error_with_code(
                             self.span_of(line, i, (i + 1).min(line.text.len())),
+                            Code::ParserUnterminatedInterpolation,
                             "unterminated interpolation: missing `}`",
                         );
                         // Recover by treating the `{` as literal text.
@@ -988,8 +1012,9 @@ impl<'a> Parser<'a> {
         // Closing tags are excluded (§11).
         if content.starts_with("</") {
             let end = line.text.trim_end().len();
-            self.diags.error(
+            self.diags.error_with_code(
                 self.span_of(line, lt_local, end),
+                Code::ParserClosingTagNotAllowed,
                 "closing tags are not allowed in markup; indentation ends an element (only \
                  the <style>/<script> facets have closing tags)",
             );
@@ -1004,8 +1029,9 @@ impl<'a> Parser<'a> {
         }
         if content.starts_with("<!--") {
             let end = line.text.trim_end().len();
-            self.diags.error(
+            self.diags.error_with_code(
                 self.span_of(line, lt_local, end),
+                Code::ParserHtmlCommentNotAllowed,
                 "HTML comments are not part of the grammar; use a `//` whole-line comment",
             );
             self.idx += 1;
@@ -1031,8 +1057,9 @@ impl<'a> Parser<'a> {
         let name_span = self.span_of(line, name_start, name_end);
 
         if raw_name.is_empty() || !is_html_name_start(first) && !is_component_name_start(first) {
-            self.diags.error(
+            self.diags.error_with_code(
                 name_span,
+                Code::ParserInvalidTagName,
                 "tag name must start with a lowercase HTML name or an uppercase component name",
             );
         }
@@ -1041,8 +1068,9 @@ impl<'a> Parser<'a> {
 
         // style/script inside markup are misplaced facets.
         if raw_name == "style" || raw_name == "script" {
-            self.diags.error(
+            self.diags.error_with_code(
                 name_span,
+                Code::ParserFacetUsedAsElement,
                 format!(
                     "<{raw_name}> is a top-level facet, not a markup element; it must be a \
                      line containing only `<{raw_name}>` at column 0 after markup"
@@ -1055,8 +1083,9 @@ impl<'a> Parser<'a> {
             Some(g) => g,
             None => {
                 let end = line.text.trim_end().len();
-                self.diags.error(
+                self.diags.error_with_code(
                     self.span_of(line, lt_local, end),
+                    Code::ParserUnterminatedOpeningTag,
                     "unterminated opening tag: expected `>` on the same line",
                 );
                 line.text.len()
@@ -1070,8 +1099,9 @@ impl<'a> Parser<'a> {
         for attr in &attributes {
             if let Attribute::Regular { name, .. } = attr {
                 if !seen.insert(name.name.as_str()) {
-                    self.diags.error(
+                    self.diags.error_with_code(
                         name.span,
+                        Code::ParserDuplicateAttribute,
                         format!("duplicate attribute `{}` on element", name.name),
                     );
                 }
@@ -1125,15 +1155,17 @@ impl<'a> Parser<'a> {
         // W2 content rules.
         let has_inline = !inline.is_empty();
         if has_inline && has_block {
-            self.diags.error(
+            self.diags.error_with_code(
                 open_span,
+                Code::ParserInlineContentAndChildBlock,
                 "an element line cannot have both inline content and an indented child block \
                  (GRAMMAR.md §5.1)",
             );
         }
         if is_void_element(raw_name) && (has_inline || has_block) {
-            self.diags.error(
+            self.diags.error_with_code(
                 open_span,
+                Code::ParserVoidElementWithContent,
                 format!("void element `<{raw_name}>` cannot have inline content or child nodes"),
             );
         }
@@ -1198,8 +1230,9 @@ impl<'a> Parser<'a> {
                                 span: self.span_of(line, p, close + 1),
                             });
                         } else {
-                            self.diags.error(
+                            self.diags.error_with_code(
                                 self.span_of(line, p, close + 1),
+                                Code::ParserAttributeBracesMustBeSpread,
                                 "braces in attribute position must be a spread `{...expr}`; \
                                  use `name={expr}` for a value",
                             );
@@ -1207,8 +1240,9 @@ impl<'a> Parser<'a> {
                         p = close + 1;
                     }
                     _ => {
-                        self.diags.error(
+                        self.diags.error_with_code(
                             self.span_of(line, p, to),
+                            Code::ParserUnterminatedAttributeExpression,
                             "unterminated spread/expression in attribute list",
                         );
                         p = to;
@@ -1219,8 +1253,9 @@ impl<'a> Parser<'a> {
 
             // Self-closing slash (excluded, §11).
             if c == '/' {
-                self.diags.error(
+                self.diags.error_with_code(
                     self.span_of(line, p, p + 1),
+                    Code::ParserSelfClosingTag,
                     "self-closing tags (`<x/>`) do not exist in markup; an empty element is a \
                      tag line with no content and no child block",
                 );
@@ -1231,8 +1266,9 @@ impl<'a> Parser<'a> {
             // Regular attribute name.
             let name_start = p;
             if !is_attr_name_start(c) {
-                self.diags.error(
+                self.diags.error_with_code(
                     self.span_of(line, p, p + c.len_utf8()),
+                    Code::ParserExpectedAttributeName,
                     format!("expected an attribute name, found {c:?}"),
                 );
                 p += c.len_utf8();
@@ -1275,8 +1311,9 @@ impl<'a> Parser<'a> {
                     }
                 }
                 if q >= to {
-                    self.diags.error(
+                    self.diags.error_with_code(
                         self.span_of(line, eq, eq + 1),
+                        Code::ParserExpectedAttributeValue,
                         "expected an attribute value after `=`",
                     );
                     attr_end = q;
@@ -1308,7 +1345,7 @@ impl<'a> Parser<'a> {
                         let vspan = self.span_of(line, vstart, q);
                         if !closed {
                             self.diags
-                                .error(vspan, "unterminated string in attribute value");
+                                .error_with_code(vspan, Code::ParserUnterminatedAttributeString, "unterminated string in attribute value");
                         }
                         value = Some(AttributeValue::String {
                             value: decoded,
@@ -1325,8 +1362,9 @@ impl<'a> Parser<'a> {
                                 q = close + 1;
                             }
                             _ => {
-                                self.diags.error(
+                                self.diags.error_with_code(
                                     self.span_of(line, q, to),
+                                    Code::ParserUnterminatedBraceExpression,
                                     "unterminated `{expression}` attribute value",
                                 );
                                 q = to;
@@ -1334,8 +1372,9 @@ impl<'a> Parser<'a> {
                             }
                         }
                     } else {
-                        self.diags.error(
+                        self.diags.error_with_code(
                             self.span_of(line, q, q + vc.len_utf8()),
+                            Code::ParserUnquotedAttributeValue,
                             "unquoted attribute values are not allowed; use a quoted string or \
                              `{expression}`",
                         );
@@ -1485,7 +1524,7 @@ impl<'a> Parser<'a> {
                 let expr = self.rest_expr(line, i);
                 if expr.raw.is_empty() {
                     self.diags
-                        .error(name_span, "`#if` requires a condition expression");
+                        .error_with_code(name_span, Code::ParserDirectiveRequiresCondition, "`#if` requires a condition expression");
                 }
                 self.idx += 1;
                 let then_block = self.parse_required_block(head_indent, "#if", false);
@@ -1546,8 +1585,9 @@ impl<'a> Parser<'a> {
                     let (content, end) = self.parse_raw_escape_block(head_indent, "#html");
                     let span = Span::new(name_span.start, end);
                     if content.is_empty() {
-                        self.diags.error(
+                        self.diags.error_with_code(
                             span,
+                            Code::ParserRawEscapeRequiresContent,
                             "`#html` raw escape block requires an indented block of raw HTML content",
                         );
                     }
@@ -1561,8 +1601,9 @@ impl<'a> Parser<'a> {
                     self.idx += 1;
                     if let Some(next) = self.peek_significant() {
                         if next.indent > head_indent {
-                            self.diags.error(
+                            self.diags.error_with_code(
                                 name_span,
+                                Code::ParserSingleLineDirectiveWithChildBlock,
                                 "`#html` is a single-line directive and takes no child block",
                             );
                         }
@@ -1577,8 +1618,9 @@ impl<'a> Parser<'a> {
                 // Raw CSS escape block.
                 let rest = line.text[i..].trim();
                 if !rest.is_empty() {
-                    self.diags.error(
+                    self.diags.error_with_code(
                         name_span,
+                        Code::ParserRawEscapeTakesNoInlineExpression,
                         "`#css` is a raw escape block directive and takes no inline expression; \
                          put raw CSS in an indented block",
                     );
@@ -1587,8 +1629,9 @@ impl<'a> Parser<'a> {
                 let (content, end) = self.parse_raw_escape_block(head_indent, "#css");
                 let span = Span::new(name_span.start, end);
                 if content.is_empty() {
-                    self.diags.error(
+                    self.diags.error_with_code(
                         span,
+                        Code::ParserRawEscapeRequiresContent,
                         "`#css` raw escape block requires an indented block of raw CSS content",
                     );
                 }
@@ -1602,8 +1645,9 @@ impl<'a> Parser<'a> {
                 // Raw JS escape block.
                 let rest = line.text[i..].trim();
                 if !rest.is_empty() {
-                    self.diags.error(
+                    self.diags.error_with_code(
                         name_span,
+                        Code::ParserRawEscapeTakesNoInlineExpression,
                         "`#js` is a raw escape block directive and takes no inline expression; \
                          put raw JS in an indented block",
                     );
@@ -1612,8 +1656,9 @@ impl<'a> Parser<'a> {
                 let (content, end) = self.parse_raw_escape_block(head_indent, "#js");
                 let span = Span::new(name_span.start, end);
                 if content.is_empty() {
-                    self.diags.error(
+                    self.diags.error_with_code(
                         span,
+                        Code::ParserRawEscapeRequiresContent,
                         "`#js` raw escape block requires an indented block of raw JS content",
                     );
                 }
@@ -1624,8 +1669,9 @@ impl<'a> Parser<'a> {
                 })
             }
             "else" => {
-                self.diags.error(
+                self.diags.error_with_code(
                     name_span,
+                    Code::ParserElseWithoutIfBlock,
                     "`#else` must immediately follow a non-empty `#if` block at the same \
                      indentation",
                 );
@@ -1636,8 +1682,9 @@ impl<'a> Parser<'a> {
                 })
             }
             other => {
-                self.diags.error(
+                self.diags.error_with_code(
                     name_span,
+                    Code::ParserUnknownDirective,
                     format!(
                         "unknown directive `#{other}`; expected `#if`, `#else`, `#for` or `#html`"
                     ),
@@ -1662,15 +1709,17 @@ impl<'a> Parser<'a> {
             Some(next) if next.indent > head_indent => next.indent,
             Some(next) => {
                 let span = self.span_of(next, next.indent_bytes, next.text.trim_end().len());
-                self.diags.error(
+                self.diags.error_with_code(
                     span,
+                    Code::ParserDirectiveRequiresChildBlock,
                     format!("{directive} requires a non-empty indented child block"),
                 );
                 return Vec::new();
             }
             None => {
-                self.diags.error(
+                self.diags.error_with_code(
                     Span::point(self.eof_position()),
+                    Code::ParserDirectiveRequiresChildBlock,
                     format!("{directive} requires a non-empty indented child block"),
                 );
                 return Vec::new();
@@ -1764,13 +1813,15 @@ impl<'a> Parser<'a> {
             return;
         }
         if trimmed.starts_with("if") {
-            self.diags.error(
+            self.diags.error_with_code(
                 self.span_of(line, line.indent_bytes, line.text.trim_end().len()),
+                Code::ParserElseIfNotSupported,
                 "`#else if` is not in v0.1.0; nest another `#if` inside the `#else` block",
             );
         } else {
-            self.diags.error(
+            self.diags.error_with_code(
                 self.span_of(line, line.indent_bytes, line.text.trim_end().len()),
+                Code::ParserElseTakesNoExpression,
                 "`#else` takes no expression",
             );
         }
@@ -1792,8 +1843,9 @@ impl<'a> Parser<'a> {
         // item identifier
         let item_start = p;
         if p >= line.text.len() || !is_ident_start(line.text[p..].chars().next().unwrap()) {
-            self.diags.error(
+            self.diags.error_with_code(
                 self.span_of(line, p, p + 1),
+                Code::ParserForRequiresLoopVariable,
                 "`#for` requires a loop variable: `#for item [, index] in expression`",
             );
             let expr = self.rest_expr(line, from);
@@ -1823,8 +1875,9 @@ impl<'a> Parser<'a> {
                     self.span_of(line, idx_start, p),
                 ));
             } else {
-                self.diags.error(
+                self.diags.error_with_code(
                     self.span_of(line, p, p + 1),
+                    Code::ParserExpectedIndexIdentifier,
                     "expected index identifier after `,`",
                 );
             }
@@ -1838,22 +1891,25 @@ impl<'a> Parser<'a> {
             if after_in.is_none_or(|c| !is_ident_continue(c)) {
                 p += 2;
             } else {
-                self.diags.error(
+                self.diags.error_with_code(
                     self.span_of(line, in_start, in_start + 2),
+                    Code::ParserExpectedInKeyword,
                     "expected `in` keyword after #for bindings",
                 );
             }
         } else {
-            self.diags.error(
+            self.diags.error_with_code(
                 self.span_of(line, p, p + 2),
+                Code::ParserExpectedInKeyword,
                 "expected `in` after #for bindings: `#for item, index in items`",
             );
         }
 
         let iterable = self.rest_expr(line, p);
         if iterable.raw.is_empty() {
-            self.diags.error(
+            self.diags.error_with_code(
                 self.span_of(line, p, line.text.len()),
+                Code::ParserForRequiresIterable,
                 "`#for` requires an iterable expression after `in`",
             );
         }
@@ -1955,8 +2011,9 @@ impl<'a> Parser<'a> {
                 self.offset_position(content_start),
                 self.offset_position(content_end),
             );
-            self.diags.error(
+            self.diags.error_with_code(
                 open_span,
+                Code::ParserUnclosedFacet,
                 format!(
                     "unclosed `<{name}>` facet: expected a line containing only \
                      `{closer_literal}` (with optional leading spaces)"
@@ -2051,8 +2108,9 @@ fn classify_tag_name(raw: &str, first: char, span: Span, diags: &mut Diagnostics
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$')
         {
-            diags.error(
+            diags.error_with_code(
                 span,
+                Code::ParserInvalidComponentName,
                 format!(
                     "component name `{raw}` may only contain letters, digits, `_` and `$` \
                      (and must start uppercase)"
@@ -2065,8 +2123,9 @@ fn classify_tag_name(raw: &str, first: char, span: Span, diags: &mut Diagnostics
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | ':' | '-'))
         {
-            diags.error(
+            diags.error_with_code(
                 span,
+                Code::ParserInvalidTagChar,
                 format!("HTML tag name `{raw}` contains an invalid character"),
             );
         }

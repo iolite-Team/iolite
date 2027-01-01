@@ -16,7 +16,7 @@
 //! [`is_tag_name_start`]/[`is_attr_name_start`]. Brace-balanced expression
 //! extraction lives in [`crate::expr`].
 
-use crate::diagnostic::Diagnostics;
+use crate::diagnostic::{Code, Diagnostics};
 use crate::span::{Position, Span};
 use crate::token::{Token, TokenKind};
 
@@ -141,8 +141,11 @@ impl<'a> Lexer<'a> {
                         self.bump_char();
                     }
                     if !closed {
-                        self.diagnostics
-                            .error(self.span_from(start), "unterminated block comment");
+                        self.diagnostics.error_with_code(
+                            self.span_from(start),
+                            Code::LexerUnterminatedBlockComment,
+                            "unterminated block comment",
+                        );
                     }
                 }
                 _ => break,
@@ -250,8 +253,11 @@ impl<'a> Lexer<'a> {
             _ => {
                 self.bump_char();
                 let span = self.span_from(start);
-                self.diagnostics
-                    .error(span, format!("unexpected character {c:?} in iolite source"));
+                self.diagnostics.error_with_code(
+                    span,
+                    Code::LexerUnexpectedCharacter,
+                    format!("unexpected character {c:?} in iolite source"),
+                );
                 return Token::new(TokenKind::Error, &self.src[start_idx..self.idx], span);
             }
         };
@@ -338,8 +344,9 @@ impl<'a> Lexer<'a> {
         }
         let span = self.span_from(start);
         if !closed {
-            self.diagnostics.error(
+            self.diagnostics.error_with_code(
                 span,
+                Code::LexerUnterminatedString,
                 format!("unterminated string literal: missing closing {quote}"),
             );
             return Token::new(TokenKind::Error, &self.src[start_idx..self.idx], span);
@@ -355,8 +362,9 @@ impl<'a> Lexer<'a> {
             Err(_) => {
                 while self.bump_char().is_some() {}
                 let span = self.span_from(start);
-                self.diagnostics.error(
+                self.diagnostics.error_with_code(
                     span,
+                    Code::LexerUnterminatedTemplate,
                     "unterminated template literal: missing closing backtick",
                 );
                 return Token::new(TokenKind::Error, &self.src[start_idx..self.idx], span);
