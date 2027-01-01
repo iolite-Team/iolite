@@ -1,7 +1,7 @@
 [package]
 name = "iolite"
 description = "Iolite transpiler: one .iol source into HTML, CSS and JS"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 
 # The compiler core is implemented in Rust (docs/plan.md invariant #10, §D14;
