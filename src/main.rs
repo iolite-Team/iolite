@@ -5,7 +5,9 @@
 //! end-to-end build, alias `iolite compile <file.iol>`) writes the `.html`/
 //! `.css`/`.js` files next to the source (docs/COMPILATION.md); `parse`/`check`
 //! validate it; `fmt` formats the canonical source in place and echoes it to
-//! stdout. `fmt --check` reports drift without rewriting (exit 1 when the file
+//! stdout. `build --debug <file.iol>` additionally writes debug artifacts
+//! (`<stem>.ast.json`, `<stem>.map.json`) next to the source.
+//! `fmt --check` reports drift without rewriting (exit 1 when the file
 //! is not canonical, exit 0 otherwise) and `fmt --diff` prints a unified diff
 //! of the changes. Exit codes are machine-readable for CI. No external
 //! dependencies: the core and CLI are pure std.
@@ -24,19 +26,14 @@ fn main() {
         [_, cmd, file] if cmd == "parse" || cmd == "check" => {
             run_parse(file);
         }
-        [_, cmd, file] if cmd == "compile" || cmd == "build" => {
-            run_compile(file);
+        [_, cmd, rest @ ..] if cmd == "compile" || cmd == "build" => {
+            run_compile(rest);
         }
         [_, cmd, rest @ ..] if cmd == "fmt" || cmd == "format" => {
             run_format(rest);
         }
         [_, cmd]
-            if cmd == "parse"
-                || cmd == "check"
-                || cmd == "compile"
-                || cmd == "build"
-                || cmd == "fmt"
-                || cmd == "format" =>
+            if cmd == "parse" || cmd == "check" || cmd == "fmt" || cmd == "format" =>
         {
             eprintln!("usage: iolite {cmd} <file.iol>");
             process::exit(2);
@@ -48,8 +45,8 @@ fn main() {
             eprintln!("usage: iolite <source.iol>");
             eprintln!("       iolite parse <file.iol>");
             eprintln!("       iolite check <file.iol>");
-            eprintln!("       iolite build <file.iol>");
-            eprintln!("       iolite compile <file.iol>");
+            eprintln!("       iolite build [--debug] <file.iol>");
+            eprintln!("       iolite compile [--debug] <file.iol>");
             eprintln!("       iolite fmt [--check|--diff] <file.iol>");
             process::exit(2);
         }
@@ -161,7 +158,12 @@ fn run_format(args: &[String]) {
 }
 
 fn usage_exit() -> ! {
-    eprintln!("usage: iolite fmt [--check|--diff] <file.iol>");
+    eprintln!("usage: iolite <source.iol>");
+    eprintln!("       iolite parse <file.iol>");
+    eprintln!("       iolite check <file.iol>");
+    eprintln!("       iolite build [--debug] <file.iol>");
+    eprintln!("       iolite compile [--debug] <file.iol>");
+    eprintln!("       iolite fmt [--check|--diff] <file.iol>");
     process::exit(2);
 }
 
@@ -313,15 +315,40 @@ fn run_transpile(file: &str) {
     println!("}}");
 }
 
-/// `iolite build <file.iol>` / `iolite compile <file.iol>`: transpile one
-/// source and write the three outputs next to it (`out.html`, `out.css`,
-/// `out.js` for `out.iol`) — the file mapping in docs/COMPILATION.md.
+/// `iolite build [--debug] <file.iol>` / `iolite compile [--debug] <file.iol>`:
+/// transpile one source and write the three outputs next to it
+/// (`out.html`, `out.css`, `out.js` for `out.iol`) — the file mapping in
+/// docs/COMPILATION.md.
+///
+/// With `--debug`, the command additionally writes the debug artifacts
+/// `<stem>.ast.json` (the parsed AST) and `<stem>.map.json` (the
+/// source-to-output mapping) next to the source.
 ///
 /// Fails fast: a source that does not parse is reported as machine-readable
 /// diagnostics on stderr and the command exits 1 *before* any output file is
 /// written, so a broken source never leaves a partial artifact set behind.
-fn run_compile(file: &str) {
-    let source = match fs::read_to_string(file) {
+fn run_compile(args: &[String]) {
+    let mut debug = false;
+    let mut file: Option<String> = None;
+
+    for arg in args {
+        match arg.as_str() {
+            "--debug" => debug = true,
+            name if !name.starts_with('-') => {
+                if file.is_some() {
+                    usage_exit();
+                }
+                file = Some(name.to_string());
+            }
+            _ => usage_exit(),
+        }
+    }
+
+    let Some(file) = file else {
+        usage_exit();
+    };
+
+    let source = match fs::read_to_string(&file) {
         Ok(source) => source,
         Err(error) => {
             eprintln!("error: cannot read {file}: {error}");
@@ -333,14 +360,14 @@ fn run_compile(file: &str) {
         Ok(module) => module,
         Err(diagnostics) => {
             for diagnostic in &diagnostics {
-                eprintln!("{}", format_diagnostic(file, diagnostic));
+                eprintln!("{}", format_diagnostic(&file, diagnostic));
             }
             process::exit(1);
         }
     };
 
     let output = iolite::codegen::emit(&module);
-    let path = Path::new(file);
+    let path = Path::new(&file);
 
     let html_path = path.with_extension("html");
     let css_path = path.with_extension("css");
@@ -357,6 +384,19 @@ fn run_compile(file: &str) {
     if let Err(error) = fs::write(&js_path, output.js) {
         eprintln!("error: cannot write {}: {error}", js_path.display());
         process::exit(1);
+    }
+
+    if debug {
+        let ast_path = path.with_extension("ast.json");
+        if let Err(error) = fs::write(&ast_path, iolite::debug::ast_document(&module)) {
+            eprintln!("error: cannot write {}: {error}", ast_path.display());
+            process::exit(1);
+        }
+        let map_path = path.with_extension("map.json");
+        if let Err(error) = fs::write(&map_path, iolite::debug::mapping_document(&module, &file)) {
+            eprintln!("error: cannot write {}: {error}", map_path.display());
+            process::exit(1);
+        }
     }
 }
 

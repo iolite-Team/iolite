@@ -122,3 +122,21 @@ produces all three outputs from the same source:
 The `iolite` CLI exposes this mapping via `iolite <file.iol>` (JSON with
 `html`/`css`/`js` fields) and `iolite compile <file.iol>` (writes `.html`,
 `.css`, `.js` files).
+
+## Debug mode (`build --debug`)
+
+The debug mode is opt-in: `iolite build --debug <file.iol>` (alias
+`iolite compile --debug <file.iol>`) writes the same three outputs as a
+normal build (`<stem>.html`, `<stem>.css`, `<stem>.js` next to the
+source) plus two JSON debug artifacts next to the source:
+
+- `<stem>.ast.json` — the parsed AST as a deterministic JSON document
+  (module imports, props, markup nodes, style/script facets, with source
+  spans).
+- `<stem>.map.json` — a versioned mapping document with the output file
+  mapping, and one entry per source construct (`kind`, source span, and
+  target output; `null` for constructs with no output of their own,
+  such as imports).
+
+Without `--debug`, no debug artifacts are written and the normal build
+outputs are byte-identical to a non-debug build.
