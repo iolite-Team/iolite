@@ -99,6 +99,29 @@ def render_markdown(rows: list[dict]) -> str:
         )
     lines += [
         "",
+        "## Files and reproduction",
+        "",
+        "Each example directory contains the ``.iol`` source and a hand-written",
+        "``index.html`` (HTML/CSS/JS) comparison:",
+        "",
+        "- [counter/](counter/) — [`counter.iol`](counter/counter.iol), [`index.html`](counter/index.html)",
+        "- [todo/](todo/) — [`todo.iol`](todo/todo.iol), [`index.html`](todo/index.html)",
+        "- [form/](form/) — [`form.iol`](form/form.iol), [`index.html`](form/index.html) (hand-written comparison), plus generated outputs [`form.html`](form/form.html), [`form.css`](form/form.css), [`form.js`](form/form.js)",
+        "",
+        "Regenerate the generated form outputs with:",
+        "",
+        "```sh",
+        "cargo run -- build examples/form/form.iol",
+        "# or, with an installed binary:",
+        "iolite build examples/form/form.iol",
+        "```",
+        "",
+        "Reproduce the token counts (regenerates this file):",
+        "",
+        "```sh",
+        "python3 examples/count_tokens.py",
+        "```",
+        "",
         "## What this comparison does and does not prove",
         "",
         "- It **does** show the source-size baseline: how many tokens an agent",
@@ -112,6 +135,7 @@ def render_markdown(rows: list[dict]) -> str:
         "",
     ]
     return "\n".join(lines) + "\n"
+
 
 
 def main(argv: list[str] | None = None) -> int:
