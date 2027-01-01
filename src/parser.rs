@@ -1375,21 +1375,86 @@ impl<'a> Parser<'a> {
             "html" => {
                 let expr = self.rest_expr(line, i);
                 if expr.raw.is_empty() {
-                    self.diags
-                        .error(name_span, "`#html` requires an expression");
-                }
-                self.idx += 1;
-                if let Some(next) = self.peek_significant() {
-                    if next.indent > head_indent {
+                    // Block form: raw HTML escape block.
+                    self.idx += 1;
+                    let (content, end) = self.parse_raw_escape_block(head_indent, "#html");
+                    let span = Span::new(name_span.start, end);
+                    if content.is_empty() {
                         self.diags.error(
-                            name_span,
-                            "`#html` is a single-line directive and takes no child block",
+                            span,
+                            "`#html` raw escape block requires an indented block of raw HTML content",
                         );
                     }
+                    MarkupNode::RawEscape(RawEscapeBlock {
+                        target: RawEscapeTarget::Html,
+                        content,
+                        span,
+                    })
+                } else {
+                    // Inline expression form (existing).
+                    self.idx += 1;
+                    if let Some(next) = self.peek_significant() {
+                        if next.indent > head_indent {
+                            self.diags.error(
+                                name_span,
+                                "`#html` is a single-line directive and takes no child block",
+                            );
+                        }
+                    }
+                    MarkupNode::Html(HtmlDirective {
+                        expr,
+                        span: name_span,
+                    })
                 }
-                MarkupNode::Html(HtmlDirective {
-                    expr,
-                    span: name_span,
+            }
+            "css" => {
+                // Raw CSS escape block.
+                let rest = line.text[i..].trim();
+                if !rest.is_empty() {
+                    self.diags.error(
+                        name_span,
+                        "`#css` is a raw escape block directive and takes no inline expression; \
+                         put raw CSS in an indented block",
+                    );
+                }
+                self.idx += 1;
+                let (content, end) = self.parse_raw_escape_block(head_indent, "#css");
+                let span = Span::new(name_span.start, end);
+                if content.is_empty() {
+                    self.diags.error(
+                        span,
+                        "`#css` raw escape block requires an indented block of raw CSS content",
+                    );
+                }
+                MarkupNode::RawEscape(RawEscapeBlock {
+                    target: RawEscapeTarget::Css,
+                    content,
+                    span,
+                })
+            }
+            "js" => {
+                // Raw JS escape block.
+                let rest = line.text[i..].trim();
+                if !rest.is_empty() {
+                    self.diags.error(
+                        name_span,
+                        "`#js` is a raw escape block directive and takes no inline expression; \
+                         put raw JS in an indented block",
+                    );
+                }
+                self.idx += 1;
+                let (content, end) = self.parse_raw_escape_block(head_indent, "#js");
+                let span = Span::new(name_span.start, end);
+                if content.is_empty() {
+                    self.diags.error(
+                        span,
+                        "`#js` raw escape block requires an indented block of raw JS content",
+                    );
+                }
+                MarkupNode::RawEscape(RawEscapeBlock {
+                    target: RawEscapeTarget::Js,
+                    content,
+                    span,
                 })
             }
             "else" => {
@@ -1441,6 +1506,83 @@ impl<'a> Parser<'a> {
             }
         };
         self.parse_sequence(block_indent)
+    }
+
+    /// Parse a raw escape block body (`#html`/`#css`/`#js` block form).
+    ///
+    /// Captures the indented block as verbatim text. The structural block
+    /// indentation (the indentation of the first block line) is stripped from
+    /// each line; relative indentation beyond that is preserved. Blank lines
+    /// inside the block are preserved. Content is not escaped or reinterpreted.
+    fn parse_raw_escape_block(&mut self, head_indent: usize, _name: &str) -> (String, Position) {
+        // Find the first non-blank line to determine block indent.
+        let mut j = self.idx;
+        while j < self.lines.len() && Self::is_blank(self.lines[j]) {
+            j += 1;
+        }
+        if j >= self.lines.len() {
+            return (String::new(), self.eof_position());
+        }
+        let first = self.lines[j];
+        if first.indent <= head_indent {
+            let end = if self.idx > 0 {
+                let prev = self.lines[self.idx - 1];
+                self.position_at(prev, prev.text.trim_end().len())
+            } else {
+                self.eof_position()
+            };
+            return (String::new(), end);
+        }
+
+        let block_indent = first.indent;
+        // Skip blank lines between the directive and the block start.
+        self.idx = j;
+
+        let mut lines_out: Vec<String> = Vec::new();
+        let mut last_end = self.position_at(first, first.text.trim_end().len());
+        // Track pending blank lines to preserve only those inside the block.
+        let mut pending_blank: usize = 0;
+
+        while self.idx < self.lines.len() {
+            let line = self.lines[self.idx];
+
+            if Self::is_blank(line) {
+                pending_blank += 1;
+                last_end = self.position_at(line, line.text.len());
+                self.idx += 1;
+                continue;
+            }
+
+            if line.indent < block_indent {
+                // Dedent: pending blanks belong to outside the block.
+                // Rewind index to the first pending blank / this line so outer
+                // parsing can see them.
+                self.idx -= pending_blank;
+                // Recompute last_end to previous emitted line.
+                if let Some(last_line_idx) = (j..self.idx).rev().find(|k| {
+                    let l = self.lines[*k];
+                    !Self::is_blank(l) && l.indent >= block_indent
+                }) {
+                    let l = self.lines[last_line_idx];
+                    last_end = self.position_at(l, l.text.trim_end().len());
+                }
+                return (lines_out.join("\n"), last_end);
+            }
+
+            // Emit pending blank lines (they were inside the block).
+            for _ in 0..pending_blank {
+                lines_out.push(String::new());
+            }
+            pending_blank = 0;
+
+            let stripped = strip_indent_columns(line.text, block_indent);
+            lines_out.push(stripped.to_string());
+            last_end = self.position_at(line, line.text.trim_end().len());
+            self.idx += 1;
+        }
+
+        // EOF: drop trailing pending blank lines (outside block / end of file trivia).
+        (lines_out.join("\n"), last_end)
     }
 
     fn validate_else_line(&mut self, line: Line<'a>) {
@@ -1660,6 +1802,24 @@ impl<'a> Parser<'a> {
 // ----------------------------------------------------------------------
 // Module-level line classifiers
 // ----------------------------------------------------------------------
+
+/// Strip up to `cols` leading indentation columns (spaces or tabs) from `s`.
+fn strip_indent_columns(s: &str, cols: usize) -> &str {
+    let mut remaining = cols;
+    let mut byte_idx = 0;
+    for c in s.chars() {
+        if remaining == 0 {
+            break;
+        }
+        if c == ' ' || c == '\t' {
+            remaining -= 1;
+            byte_idx += c.len_utf8();
+        } else {
+            break;
+        }
+    }
+    &s[byte_idx..]
+}
 
 fn is_import_line(content: &str) -> bool {
     let rest = match content.strip_prefix("import") {
