@@ -1894,12 +1894,44 @@ impl<'a> Parser<'a> {
     fn parse_script_facet(&mut self, opener: Line<'a>) -> ScriptFacet {
         let (content, content_span, close_span, facet_span) =
             self.parse_facet(opener, "script", "</script>");
+        // W5/W8: script-facet host restrictions (§8, §10).
+        self.check_script_facet_restrictions(&content, content_span.start);
         ScriptFacet {
             content,
             open_span: self.opener_span(opener, "<script>"),
             content_span,
             close_span,
             span: facet_span,
+        }
+    }
+
+    /// W5/W8 script-facet host restrictions (GRAMMAR.md §8, §10).
+    ///
+    /// The script facet is captured verbatim as raw JS — the host-language
+    /// parser choice is deferred (§12) — so these are conservative lexical
+    /// checks on the raw text. They flag the specific forbidden spellings
+    /// with a positioned diagnostic without a full JS parse, and are
+    /// biased against false positives on ordinary JavaScript.
+    fn check_script_facet_restrictions(&mut self, content: &str, content_start: Position) {
+        // `parse_facet` starts content at the beginning of the line after the
+        // `<script>` opener, so content line `i` is source line
+        // `content_start.line + i` and columns are 1-based within that line.
+        let mut line_no = content_start.line;
+        let mut byte_offset = content_start.offset;
+        for raw_line in content.split('\n') {
+            let trimmed = raw_line.trim_start();
+            if trimmed.is_empty() || trimmed.starts_with("//") {
+                byte_offset += raw_line.len() + 1;
+                line_no += 1;
+                continue;
+            }
+            if let Some((span, message)) =
+                script_line_diagnostic(trimmed, raw_line, line_no, byte_offset)
+            {
+                self.diags.error(span, message);
+            }
+            byte_offset += raw_line.len() + 1;
+            line_no += 1;
         }
     }
 
@@ -2013,6 +2045,144 @@ fn is_props_line(content: &str) -> bool {
         None => true,
         Some(c) => !is_ident_continue(c),
     }
+}
+
+/// Whether a trimmed script-facet line is a static `import` declaration.
+///
+/// `import(` (dynamic import) and `import.meta` are handled separately as W8
+/// host rejections, and `imported`/`importantly` are not imports.
+fn is_script_import_declaration(trimmed: &str) -> bool {
+    let Some(rest) = trimmed.strip_prefix("import") else {
+        return false;
+    };
+    match rest.chars().next() {
+        None => true, // bare `import`
+        Some(c) => c.is_whitespace() || c == '"' || c == '\'' || c == '{' || c == ';',
+    }
+}
+
+/// Whether a trimmed script-facet line is a top-level `await` statement.
+///
+/// `awaitable()` and friends are ordinary identifiers, not `await`.
+fn is_top_level_await(trimmed: &str) -> bool {
+    let Some(rest) = trimmed.strip_prefix("await") else {
+        return false;
+    };
+    match rest.chars().next() {
+        None => true,
+        Some(c) => c.is_whitespace(),
+    }
+}
+
+/// Whether a trimmed script-facet line redeclares a built-in script-facet
+/// name (`state`/`derived`/`ref`/`effect`) as a `let`/`const` binding.
+///
+/// Returns the declaration keyword and the built-in name.
+fn redeclared_script_builtin(trimmed: &str) -> Option<(&'static str, &'static str)> {
+    const BUILTINS: &[&str] = &["state", "derived", "ref", "effect"];
+    let body = trimmed.strip_prefix("export ").unwrap_or(trimmed);
+    for kind in ["let ", "const "] {
+        let Some(after) = body.strip_prefix(kind) else {
+            continue;
+        };
+        for &name in BUILTINS {
+            if after == name
+                || after.starts_with(name)
+                    && after
+                        .get(name.len()..)
+                        .is_some_and(|r| !is_ident_continue(r.chars().next().unwrap_or(' ')))
+            {
+                return Some((kind.trim_end(), name));
+            }
+        }
+    }
+    None
+}
+
+/// Diagnostic for one script-facet content line that violates W5 or W8,
+/// or `None` when the line is allowed.
+///
+/// Only the first matching violation on a line is reported. `line_offset`
+/// is the absolute byte offset of `raw_line` in the source.
+fn script_line_diagnostic(
+    trimmed: &str,
+    raw_line: &str,
+    line_no: usize,
+    line_offset: usize,
+) -> Option<(Span, String)> {
+    let span = |pat: &str| -> Span {
+        let byte_idx = raw_line.find(pat).unwrap_or(0);
+        let column = raw_line[..byte_idx].chars().count() + 1;
+        Span::new(
+            Position::new(line_no, column, line_offset + byte_idx),
+            Position::new(
+                line_no,
+                column + pat.chars().count(),
+                line_offset + byte_idx + pat.len(),
+            ),
+        )
+    };
+
+    // W8: `import.meta`
+    if trimmed.contains("import.meta") {
+        return Some((
+            span("import.meta"),
+            "`import.meta` is not allowed in a `<script>` facet (W8)".to_string(),
+        ));
+    }
+    // W8: dynamic `import()`
+    if trimmed.contains("import(") {
+        return Some((
+            span("import("),
+            "dynamic `import()` is not allowed in a `<script>` facet (W8)".to_string(),
+        ));
+    }
+    // W5: static `import` declarations are prologue-only.
+    if is_script_import_declaration(trimmed) {
+        return Some((
+            span("import"),
+            "`import` declarations are not allowed inside a `<script>` facet; all imports live \
+             in the module prologue (W5)"
+                .to_string(),
+        ));
+    }
+    // W8: top-level `await`.
+    if is_top_level_await(trimmed) {
+        return Some((
+            span("await"),
+            "top-level `await` is not allowed in a `<script>` facet (W8)".to_string(),
+        ));
+    }
+    // W8: JSX syntax (`<div ...>` at the start of a statement).
+    let bytes = trimmed.as_bytes();
+    if bytes.first() == Some(&b'<') && bytes.get(1).is_some_and(|c| c.is_ascii_alphabetic()) {
+        return Some((
+            span("<"),
+            "JSX syntax is not allowed in a `<script>` facet (W8)".to_string(),
+        ));
+    }
+    // W8: TypeScript declarations.
+    if trimmed.starts_with("interface ")
+        || trimmed.starts_with("type ")
+        || trimmed.starts_with("enum ")
+    {
+        let pat = trimmed.split_whitespace().next().unwrap_or("interface");
+        return Some((
+            span(pat),
+            "TypeScript syntax is not allowed in a `<script>` facet (W8)".to_string(),
+        ));
+    }
+    // W5: built-in script-facet names must not be redeclared.
+    if let Some((kind, name)) = redeclared_script_builtin(trimmed) {
+        return Some((
+            span(kind),
+            format!(
+                "`{name}` is a built-in script-facet declaration and must not be redeclared (W5)"
+            ),
+        ));
+    }
+
+    None
 }
 
 /// If the line is a column-0 facet opener with no attributes/inline content,
