@@ -27,7 +27,7 @@ EXAMPLES = REPO_ROOT / "examples"
 SCRIPT = EXAMPLES / "count_tokens.py"
 TOKENS_PATH = EXAMPLES / "TOKENS.md"
 
-PAIRS = ("counter", "todo", "form")
+PAIRS = ("counter", "todo", "form", "fetch")
 
 # --- grammar structural exclusions (docs/GRAMMAR.md §11 / §2) ---
 EXCLUDED_SNIPPETS = ("/>", "#else if", 'app "')

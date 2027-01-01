@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Users</title>
+<style>
+li {
+  margin: .25rem 0;
+}
+</style>
+</head>
+<body>
+<h1>Users</h1>
+<ul id="list"></ul>
+<p id="empty" hidden>No users yet</p>
+<p id="count">0 users</p>
+<script>
+let users = []
+const list = document.getElementById('list')
+const emptyEl = document.getElementById('empty')
+const countEl = document.getElementById('count')
+function render() {
+  list.textContent = ''
+  for (const user of users) {
+    const li = document.createElement('li')
+    li.textContent = user.name
+    list.appendChild(li)
+  }
+  const hasUsers = users.length > 0
+  emptyEl.hidden = hasUsers
+  countEl.hidden = !hasUsers
+  countEl.textContent = users.length + ' users'
+}
+fetch('/api/users')
+  .then((response) => response.json())
+  .then((data) => {
+    users = data
+    render()
+  })
+render()
+</script>
+</body>
+</html>

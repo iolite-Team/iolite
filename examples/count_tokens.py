@@ -36,6 +36,7 @@ PAIRS = [
     ("counter", "counter/counter.iol", "counter/index.html"),
     ("todo", "todo/todo.iol", "todo/index.html"),
     ("form", "form/form.iol", "form/index.html"),
+    ("fetch", "fetch/fetch.iol", "fetch/index.html"),
 ]
 
 
@@ -67,8 +68,8 @@ def render_markdown(rows: list[dict]) -> str:
         "# Benchmark token counts (v0.1.0 fixtures)",
         "",
         "Per-pair source token counts for the iolite benchmark programs",
-        "(counter, todo, form): iolite ``.iol`` source versus the",
-        "hand-written ``index.html`` equivalent.",
+        "(counter, todo, form, fetch-and-list): iolite ``.iol`` source",
+        "versus the hand-written ``index.html`` equivalent.",
         "",
         "## Method",
         "",
@@ -107,6 +108,8 @@ def render_markdown(rows: list[dict]) -> str:
         "- [counter/](counter/) — [`counter.iol`](counter/counter.iol), [`index.html`](counter/index.html)",
         "- [todo/](todo/) — [`todo.iol`](todo/todo.iol), [`index.html`](todo/index.html)",
         "- [form/](form/) — [`form.iol`](form/form.iol), [`index.html`](form/index.html) (hand-written comparison), plus generated outputs [`form.html`](form/form.html), [`form.css`](form/form.css), [`form.js`](form/form.js)",
+        "- [fetch/](fetch/) — [`fetch.iol`](fetch/fetch.iol), [`index.html`](fetch/index.html) (hand-written comparison)",
+        "  Build the example with: ``iolite build examples/fetch/fetch.iol``",
         "",
         "Regenerate the generated form outputs with:",
         "",

@@ -24,8 +24,7 @@
 
 - [x] `.iol` → HTML + CSS + JS for structure, style, state, handlers
 - [x] Raw HTML/CSS/JS escape blocks (`#html` / `#css` / `#js` passthrough)
-- [x] Benchmark programs (counter, todo, form) with token counts
-      published against hand-written HTML + CSS + JS equivalents
+- [x] Benchmark programs (counter, todo, form, fetch-and-list) with token counts published against hand-written HTML + CSS + JS equivalents
 
 ## Phase 3 — Agent tooling
 
@@ -38,4 +37,4 @@
 ## Phase 4 — Ecosystem (only if Phase 2 earns it)
 
 - [ ] Component/module conventions, package naming under the org (deferred until Phase 2 semantics settle)
-- [ ] Examples gallery, each with its token-cost comparison (only counter/todo/form benchmarks exist so far)
+- [ ] Examples gallery, each with its token-cost comparison (counter/todo/form/fetch-and-list benchmarks exist so far)

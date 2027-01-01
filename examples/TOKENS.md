@@ -1,8 +1,8 @@
 # Benchmark token counts (v0.1.0 fixtures)
 
 Per-pair source token counts for the iolite benchmark programs
-(counter, todo, form): iolite ``.iol`` source versus the
-hand-written ``index.html`` equivalent.
+(counter, todo, form, fetch-and-list): iolite ``.iol`` source
+versus the hand-written ``index.html`` equivalent.
 
 ## Method
 
@@ -28,6 +28,7 @@ Emitted-output and agent-task benchmarks come with the transpiler
 | counter | 41 | 72 | +31 |
 | todo | 57 | 119 | +62 |
 | form | 66 | 113 | +47 |
+| fetch | 51 | 102 | +51 |
 
 ## Files and reproduction
 
@@ -37,6 +38,8 @@ Each example directory contains the ``.iol`` source and a hand-written
 - [counter/](counter/) — [`counter.iol`](counter/counter.iol), [`index.html`](counter/index.html)
 - [todo/](todo/) — [`todo.iol`](todo/todo.iol), [`index.html`](todo/index.html)
 - [form/](form/) — [`form.iol`](form/form.iol), [`index.html`](form/index.html) (hand-written comparison), plus generated outputs [`form.html`](form/form.html), [`form.css`](form/form.css), [`form.js`](form/form.js)
+- [fetch/](fetch/) — [`fetch.iol`](fetch/fetch.iol), [`index.html`](fetch/index.html) (hand-written comparison)
+  Build the example with: ``iolite build examples/fetch/fetch.iol``
 
 Regenerate the generated form outputs with:
 
